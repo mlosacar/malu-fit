@@ -171,7 +171,7 @@ async function viewSettings(el) {
       <p class="muted">Malu Fit no usa cuentas, analítica, publicidad ni servidores: no envía tus datos a ningún sitio. Guardar en la pantalla de inicio del iPhone ayuda a que iOS conserve los datos.</p>
       <button class="btn danger block" id="reset">Borrar todos los datos</button>
     </div>
-    <p class="muted" style="text-align:center">Malu Fit · versión 1.0</p>
+    <p class="muted" style="text-align:center">Malu Fit · versión 1.1</p>
   </section>`;
 
   $('#s-save', el).onclick = async () => {

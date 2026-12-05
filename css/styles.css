@@ -280,3 +280,18 @@ body.timer-open #app { padding-bottom: calc(130px + var(--safe-b)); }
 .w-steps { display: flex; flex-direction: column; gap: 10px; }
 .w-steps .row { justify-content: space-between; }
 .w-steps .stepper { width: 170px; flex: none; }
+
+/* Figura: mujer de piel clara, pelo castaño recogido, top y leggings negros */
+.fig { --skin: #f3d0b4; --skin-far: #e2b898; --hair: #6b4226; --top: #141416; --leg: #232328; --leg-far: #4a4a52; }
+.fig .fig-arm-near { stroke: var(--skin); stroke-width: 6; }
+.fig .fig-arm-far { stroke: var(--skin-far); stroke-width: 6; }
+.fig .fig-top { stroke: var(--top); stroke-width: 13; }
+.fig .fig-top-sh { stroke: var(--top); stroke-width: 9; }
+.fig .fig-leggings { stroke: var(--leg); stroke-width: 13; }
+.fig .fig-leg-near { stroke: var(--leg); stroke-width: 8.5; }
+.fig .fig-leg-far { stroke: var(--leg-far); stroke-width: 8.5; }
+.fig-shoe { fill: #ffffff; stroke: #cfc6b8; stroke-width: 1.2; }
+.fig-shoe-far { fill: #ece7df; stroke: #cfc6b8; stroke-width: 1.2; }
+.fig-skin { fill: var(--skin); }
+.fig-hair { fill: var(--hair); }
+.fig-tie { fill: var(--gold); }

@@ -17,12 +17,14 @@ function ik(S, T, a, b, sign) {
 }
 
 // Pose: { hip, neck, sw, hw, hands:[p,p], feet:[p,p], ab:[s,s], lb:[s,s], straightArms }
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 function build(p) {
   const sw = p.sw || 0, hw = p.hw || 0;
   const sh = [[p.neck[0] + sw, p.neck[1]], [p.neck[0] - sw, p.neck[1]]];
   const hp = [[p.hip[0] + hw, p.hip[1]], [p.hip[0] - hw, p.hip[1]]];
   const ux = p.neck[0] - p.hip[0], uy = p.neck[1] - p.hip[1], ul = Math.hypot(ux, uy) || 1;
   const head = [p.neck[0] + ux / ul * NECK, p.neck[1] + uy / ul * NECK];
+  const angle = Math.atan2(uy, ux) * 180 / Math.PI + 90; // rotación de la cabeza (0 = erguida)
   const arms = [0, 1].map(i => {
     const S = sh[i], T = p.hands[i];
     if (p.straightArms) return [S, [(S[0] + T[0]) / 2, (S[1] + T[1]) / 2], T];
@@ -33,15 +35,52 @@ function build(p) {
     const [K, F] = ik(hp[i], p.feet[i], TH, SH, (p.lb || [1, 1])[i]);
     return [hp[i], K, F];
   });
+  // Orden de dibujo: lo lejano primero. Piel en brazos, top negro, leggings negros, zapatillas blancas.
   const lines = [
-    { cls: 'far', pts: arms[1] }, { cls: 'far', pts: legs[1] },
-    { cls: 'body', pts: [p.hip, p.neck] },
+    { cls: 'arm-far', pts: arms[1] },
+    { cls: 'leg-far', pts: legs[1] }, { cls: 'shoe-far', dot: legs[1][2] },
+    { cls: 'leggings', pts: [p.hip, lerp(p.hip, p.neck, 0.45)] },
   ];
-  if (sw) lines.push({ cls: 'body', pts: [sh[1], sh[0]] });
-  if (hw) lines.push({ cls: 'body', pts: [hp[1], hp[0]] });
-  lines.push({ cls: 'near', pts: legs[0] }, { cls: 'near', pts: arms[0] });
+  if (hw) lines.push({ cls: 'leggings', pts: [hp[1], hp[0]] });
+  lines.push({ cls: 'top', pts: [lerp(p.hip, p.neck, 0.36), p.neck] });
+  if (sw) lines.push({ cls: 'top-sh', pts: [sh[1], sh[0]] });
+  lines.push({ cls: 'leg-near', pts: legs[0] }, { cls: 'shoe', dot: legs[0][2] }, { cls: 'arm-near', pts: arms[0] });
   const joints = { hand0: arms[0][2], hand1: arms[1][2], elbow0: arms[0][1], knee0: legs[0][1], knee1: legs[1][1], foot0: legs[0][2], foot1: legs[1][2] };
-  return { head, lines, joints };
+  return { head, angle, lines, joints };
+}
+
+// Cabeza en coordenadas locales (0,0 = centro; arriba = -y). Piel clara, pelo castaño largo recogido.
+function headShape(mode) {
+  if (mode === 'front') return `<circle class="fig-hair" cx="0" cy="-11.5" r="5"/><circle class="fig-hair" r="10.6"/>` +
+    `<path class="fig-skin" d="M-8.6 0.5 Q-8.6 -5.5 -4 -6.5 Q0 -4.2 4 -6.5 Q8.6 -5.5 8.6 0.5 Q8.6 10.2 0 10.4 Q-8.6 10.2 -8.6 0.5Z"/>` +
+    `<circle class="fig-tie" cx="0" cy="-8.6" r="1.6"/>`;
+  return `<path class="fig-hair" d="M-6.5 -7 Q-19 -6 -17.5 8 Q-16.5 17 -11 23 Q-12.5 12 -8 3 Z"/>` +
+    `<circle class="fig-hair" r="10.6"/><circle class="fig-skin" cx="2" cy="1.4" r="8.7"/>` +
+    `<path class="fig-hair" d="M-9.5 -4 Q-6 -10.5 3 -10 Q8.5 -9 9.6 -3.5 Q4 -7 -2 -5.5 Q-6 -4.5 -9.5 -4Z"/>` +
+    `<circle class="fig-tie" cx="-7.2" cy="-6.6" r="1.8"/>`;
+}
+function headSVG(A, B, mode, flip, animate) {
+  const ta = `${f(A.head[0])} ${f(A.head[1])}`, tb = `${f(B.head[0])} ${f(B.head[1])}`;
+  let ra = A.angle, rb = B.angle;
+  while (rb - ra > 180) rb -= 360;
+  while (rb - ra < -180) rb += 360;
+  const rot = animate && Math.abs(ra - rb) > 0.5
+    ? `<animateTransform attributeName="transform" type="rotate" values="${f(ra)};${f(rb)};${f(rb)};${f(ra)};${f(ra)}" keyTimes="0;0.4;0.5;0.9;1" dur="${DUR}" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1;0 0 1 1"/>` : '';
+  return `<g transform="translate(${ta})">${animate && ta !== tb ? animT(ta, tb) : ''}<g transform="rotate(${f(ra)})">${rot}` +
+    `<g transform="scale(${flip ? -1 : 1},1)">${headShape(mode)}</g></g></g>`;
+}
+function bodySVG(A, B, animate) {
+  let s = '';
+  A.lines.forEach((l, i) => {
+    const m = B.lines[i];
+    if (l.dot) {
+      s += `<ellipse class="fig-${l.cls}" rx="5" ry="3.6" cx="${f(l.dot[0])}" cy="${f(l.dot[1])}">${animate ? anim('cx', f(l.dot[0]), f(m.dot[0])) + anim('cy', f(l.dot[1]), f(m.dot[1])) : ''}</ellipse>`;
+    } else {
+      const a = pts(l.pts), b = pts(m.pts);
+      s += `<polyline class="fig-${l.cls}" points="${a}">${animate && a !== b ? anim('points', a, b) : ''}</polyline>`;
+    }
+  });
+  return s;
 }
 
 const f = n => Math.round(n * 10) / 10;
@@ -88,17 +127,17 @@ const POSES = {
   deadbug: {
     a: { hip: [78, 150], neck: [122, 150], hands: [[123, 104], [121, 104]], feet: [[50, 122], [52, 122]], ab: [1, 1], lb: [1, 1] },
     b: { hip: [78, 150], neck: [122, 150], hands: [[167, 146], [121, 104]], feet: [[50, 122], [23, 144]], ab: [1, 1], lb: [1, 1] },
-    props: [], floor: true,
+    props: [], floor: true, face: -1,
   },
   revcrunch: {
     a: { hip: [78, 150], neck: [122, 150], hands: [[80, 155], [82, 155]], feet: [[50, 122], [52, 122]], ab: [1, 1], lb: [1, 1] },
     b: { hip: [84, 145], neck: [124, 150], hands: [[80, 155], [82, 155]], feet: [[74, 106], [76, 106]], ab: [1, 1], lb: [1, 1] },
-    props: [], floor: true,
+    props: [], floor: true, face: -1,
   },
   sideplank: {
     a: { hip: [82, 146], neck: [126, 130], hands: [[146, 158], [90, 140]], feet: [[30, 158], [32, 156]], ab: [1, 1], lb: [1, 1] },
     b: { hip: [83, 140], neck: [126, 127], hands: [[146, 158], [128, 82]], feet: [[30, 158], [32, 156]], ab: [1, 1], lb: [1, 1] },
-    props: [], floor: true,
+    props: [], floor: true, front: true,
   },
   squat: {
     a: { ...STAND, hands: [[112, 72], [110, 72]], ab: [1, 1] },
@@ -137,12 +176,8 @@ export function exerciseSVG(id, { animate = true, small = false, endPose = false
   s += `<rect x="0" y="0" width="200" height="170" rx="18" class="fig-bg"/>`;
   if (def.floor) s += `<rect x="8" y="158" width="184" height="5" rx="2.5" class="fig-mat"/>`;
   else s += `<line x1="30" y1="161" x2="170" y2="161" class="fig-ground"/>`;
-  A.lines.forEach((l, i) => {
-    const a = pts(l.pts), b = pts(B.lines[i].pts);
-    s += `<polyline class="fig-${l.cls}" points="${a}">${animate && a !== b ? anim('points', a, b) : ''}</polyline>`;
-  });
-  const hA = A.head, hB = B.head;
-  s += `<circle class="fig-head" r="10" cx="${f(hA[0])}" cy="${f(hA[1])}">${animate ? anim('cx', f(hA[0]), f(hB[0])) + anim('cy', f(hA[1]), f(hB[1])) : ''}</circle>`;
+  s += bodySVG(A, B, animate);
+  s += headSVG(A, B, def.front ? 'front' : 'side', def.face === -1, animate);
   for (const p of def.props || []) {
     if (p.t === 'db') {
       const ja = A.joints[p.at], jb = B.joints[p.at];
@@ -166,8 +201,7 @@ export function exerciseSVG(id, { animate = true, small = false, endPose = false
 function genericSVG(small) {
   const A = build({ ...STAND, hands: [[104, 105], [96, 105]], ab: [-1, -1] });
   let s = `<svg class="fig${small ? ' fig-sm' : ''}" viewBox="0 0 200 170" role="img" aria-label="Ejercicio personalizado"><rect width="200" height="170" rx="18" class="fig-bg"/><line x1="30" y1="161" x2="170" y2="161" class="fig-ground"/>`;
-  A.lines.forEach(l => { s += `<polyline class="fig-${l.cls}" points="${pts(l.pts)}"/>`; });
-  s += `<circle class="fig-head" r="10" cx="${f(A.head[0])}" cy="${f(A.head[1])}"/></svg>`;
+  s += bodySVG(A, A, false) + headSVG(A, A, 'front', false, false) + '</svg>';
   return s;
 }
 
@@ -177,19 +211,17 @@ export function hasFigure(id) { return !!POSES[id]; }
 export function cardioSVG(machine) {
   const base = `<svg class="fig fig-sm" viewBox="0 0 200 170" role="img" aria-label="Cardio"><rect width="200" height="170" rx="18" class="fig-bg"/>`;
   if (machine === 'treadmill') return base +
-    `<path class="fig-machine" d="M30 140 L160 128 Q172 127 172 138 L172 142 Q172 148 162 148 L36 150 Q28 150 30 140Z"/>
-     <line class="fig-machine-l" x1="150" y1="130" x2="140" y2="56"/><rect class="fig-machine" x="122" y="48" width="34" height="12" rx="5"/>` +
-    walker(88, 124) + `</svg>`;
+    `<path class="fig-machine" d="M30 144 L160 132 Q172 131 172 142 L172 146 Q172 152 162 152 L36 154 Q28 154 30 144Z"/>
+     <line class="fig-machine-l" x1="150" y1="134" x2="140" y2="60"/><rect class="fig-machine" x="122" y="52" width="34" height="12" rx="5"/>` +
+    walker(88, 128) + `</svg>`;
   if (machine === 'elliptical') return base +
-    `<ellipse class="fig-machine" cx="70" cy="146" rx="40" ry="8"/><line class="fig-machine-l" x1="140" y1="150" x2="140" y2="60"/>
-     <circle class="fig-machine-c" cx="140" cy="140" r="12"/><line class="fig-machine-l" x1="140" y1="62" x2="122" y2="70"/>` +
-    walker(92, 112, true) + `</svg>`;
+    `<ellipse class="fig-machine" cx="80" cy="152" rx="46" ry="7"/><line class="fig-machine-l" x1="142" y1="154" x2="142" y2="62"/>
+     <circle class="fig-machine-c" cx="142" cy="140" r="12"/><line class="fig-machine-l" x1="142" y1="64" x2="118" y2="74"/>` +
+    walker(86, 136, true) + `</svg>`;
   return base + `<line x1="20" y1="150" x2="180" y2="150" class="fig-ground"/>` + walker(100, 150) + `</svg>`;
 }
 function walker(x, groundY, ellip) {
   const hip = [x, groundY - 56], neck = [x + 4, groundY - 100];
   const p = build({ hip, neck, hands: [[x + 22, groundY - 68], [x - 14, groundY - 64]], feet: [[x + 16, groundY - 1], [x - 14, groundY - (ellip ? 8 : 1)]], ab: [1, -1], lb: [-1, -1] });
-  let s = '';
-  p.lines.forEach(l => { s += `<polyline class="fig-${l.cls}" points="${pts(l.pts)}"/>`; });
-  return s + `<circle class="fig-head" r="10" cx="${f(p.head[0])}" cy="${f(p.head[1])}"/>`;
+  return bodySVG(p, p, false) + headSVG(p, p, 'side', false, false);
 }
