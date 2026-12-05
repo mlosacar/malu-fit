@@ -1,6 +1,6 @@
 // Service worker de Malu Fit: guarda la app en caché para funcionar sin conexión.
 // No intercepta ni envía datos personales (los datos viven en IndexedDB, no en la red).
-const VERSION = 'malufit-v2';
+const VERSION = 'malufit-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.js', './js/db.js', './js/data.js', './js/ui.js', './js/store.js', './js/figures.js',

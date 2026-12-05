@@ -1,7 +1,7 @@
 // Ilustraciones esquemáticas animadas (SVG + SMIL). Cada ejercicio define dos poses
 // (inicio y final) mediante puntos clave; codos y rodillas se calculan con cinemática inversa.
 
-const UA = 24, FA = 22, TH = 28, SH = 28, NECK = 12;
+const UA = 24, FA = 22, TH = 28, SH = 28, NECK = 11;
 
 function ik(S, T, a, b, sign) {
   const dx = T[0] - S[0], dy = T[1] - S[1];
@@ -17,36 +17,79 @@ function ik(S, T, a, b, sign) {
 }
 
 // Pose: { hip, neck, sw, hw, hands:[p,p], feet:[p,p], ab:[s,s], lb:[s,s], straightArms }
+// La figura es una silueta femenina con volumen: torso con busto, cintura, cadera y glúteos,
+// y extremidades con forma (muslos, pantorrillas, brazos). Todas las formas usan la misma
+// estructura de comandos en ambas poses para poder animarlas con SMIL.
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-function build(p) {
-  const sw = p.sw || 0, hw = p.hw || 0;
-  const sh = [[p.neck[0] + sw, p.neck[1]], [p.neck[0] - sw, p.neck[1]]];
-  const hp = [[p.hip[0] + hw, p.hip[1]], [p.hip[0] - hw, p.hip[1]]];
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
+const TORSO = 44;
+
+// Contornos del torso en coordenadas locales [t, s]: t a lo largo de cadera→cuello (0..1), s lateral (+ = frente).
+const SIDE_TORSO = [[-0.10, 5.4], [0.05, 8], [0.22, 8], [0.42, 6.2], [0.56, 7.2], [0.66, 12], [0.75, 11.8], [0.85, 7.4], [0.93, 4.6],
+  [0.97, 2.2], [0.97, -3.6], [0.92, -6], [0.8, -7], [0.6, -6.2], [0.42, -5.4], [0.25, -8], [0.09, -12.6], [-0.07, -10.6], [-0.14, -3]];
+const SIDE_LOWER = [[0.42, 6.2], [0.22, 8], [0.05, 8], [-0.10, 5.4], [-0.14, -3], [-0.07, -10.6], [0.09, -12.6], [0.25, -8], [0.42, -5.4]];
+const FR = [[-0.12, 9.5], [0.03, 15], [0.2, 13.4], [0.42, 8.4], [0.58, 9.8], [0.7, 11.6], [0.82, 11.4], [0.93, 12.6], [0.98, 6.5], [0.96, 3.4]];
+const FRONT_TORSO = [...FR, ...FR.slice().reverse().map(([t, s]) => [t, -s])];
+const FRONT_LOWER = [[0.42, 8.4], [0.2, 13.4], [0.03, 15], [-0.12, 9.5], [-0.12, -9.5], [0.03, -15], [0.2, -13.4], [0.42, -8.4]];
+
+// Curva suave (Catmull-Rom → Bézier) que pasa por todos los puntos.
+function smooth(P, closed) {
+  const n = P.length, g = k => closed ? P[(k + n) % n] : P[Math.max(0, Math.min(n - 1, k))];
+  let d = `M${f(P[0][0])} ${f(P[0][1])}`;
+  for (let k = 0; k < (closed ? n : n - 1); k++) {
+    const p0 = g(k - 1), p1 = g(k), p2 = g(k + 1), p3 = g(k + 2);
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return d + ' Z';
+}
+// Segmento con volumen de P a Q: radios [inicio, 1/3, 2/3, final], extremos redondeados.
+function limb(P, Q, [r1, rc1, rc2, r2]) {
+  const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]) || 0.01, d = [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L], n = [-d[1], d[0]];
+  const pt = (base, along, side) => { const q = add(add(base, d, along), n, side); return `${f(q[0])} ${f(q[1])}`; };
+  const k = 1.33;
+  return `M${pt(P, 0, r1)} C${pt(P, L / 3, rc1)} ${pt(P, 2 * L / 3, rc2)} ${pt(Q, 0, r2)}` +
+    ` C${pt(Q, r2 * k, r2)} ${pt(Q, r2 * k, -r2)} ${pt(Q, 0, -r2)}` +
+    ` C${pt(P, 2 * L / 3, -rc2)} ${pt(P, L / 3, -rc1)} ${pt(P, 0, -r1)}` +
+    ` C${pt(P, -r1 * k, -r1)} ${pt(P, -r1 * k, r1)} ${pt(P, 0, r1)} Z`;
+}
+const R = { thigh: [8.8, 8.4, 6.5, 5], shin: [5, 5.7, 4.3, 3.1], upper: [4.6, 4.4, 3.7, 3.2], fore: [3.2, 3.2, 2.7, 2.2], neck: [3.4, 3.3, 3.3, 3.3], shoe: [3.4, 3.7, 3.6, 2.9] };
+
+function build(p, opt = {}) {
+  const front = !!opt.front, face = opt.face === -1 ? -1 : 1;
   const ux = p.neck[0] - p.hip[0], uy = p.neck[1] - p.hip[1], ul = Math.hypot(ux, uy) || 1;
-  const head = [p.neck[0] + ux / ul * NECK, p.neck[1] + uy / ul * NECK];
-  const angle = Math.atan2(uy, ux) * 180 / Math.PI + 90; // rotación de la cabeza (0 = erguida)
+  const u = [ux / ul, uy / ul], side = [-u[1] * face, u[0] * face]; // side = hacia donde mira (perfil) o derecha (frente)
+  const W = (t, sl) => add(add(p.hip, u, t * TORSO), side, sl);
+  const head = add(p.neck, u, NECK);
+  const angle = Math.atan2(uy, ux) * 180 / Math.PI + 90;
+  const sw = p.sw || 0, hw = p.hw || 0;
+  const sh = front ? [W(0.92, sw), W(0.92, -sw)] : [W(0.9, -1), W(0.9, -1)];
+  const hp = front ? [W(0, hw), W(0, -hw)] : [p.hip, p.hip];
   const arms = [0, 1].map(i => {
     const S = sh[i], T = p.hands[i];
-    if (p.straightArms) return [S, [(S[0] + T[0]) / 2, (S[1] + T[1]) / 2], T];
+    if (p.straightArms) return [S, lerp(S, T, 0.5), T];
     const [E, H] = ik(S, T, UA, FA, (p.ab || [1, 1])[i]);
     return [S, E, H];
   });
-  const legs = [0, 1].map(i => {
-    const [K, F] = ik(hp[i], p.feet[i], TH, SH, (p.lb || [1, 1])[i]);
-    return [hp[i], K, F];
-  });
-  // Orden de dibujo: lo lejano primero. Piel en brazos, top negro, leggings negros, zapatillas blancas.
-  const lines = [
-    { cls: 'arm-far', pts: arms[1] },
-    { cls: 'leg-far', pts: legs[1] }, { cls: 'shoe-far', dot: legs[1][2] },
-    { cls: 'leggings', pts: [p.hip, lerp(p.hip, p.neck, 0.45)] },
-  ];
-  if (hw) lines.push({ cls: 'leggings', pts: [hp[1], hp[0]] });
-  lines.push({ cls: 'top', pts: [lerp(p.hip, p.neck, 0.36), p.neck] });
-  if (sw) lines.push({ cls: 'top-sh', pts: [sh[1], sh[0]] });
-  lines.push({ cls: 'leg-near', pts: legs[0] }, { cls: 'shoe', dot: legs[0][2] }, { cls: 'arm-near', pts: arms[0] });
+  const legs = [0, 1].map(i => { const [K, F] = ik(hp[i], p.feet[i], TH, SH, (p.lb || [1, 1])[i]); return [hp[i], K, F]; });
+  const shoe = leg => {
+    const A = leg[2], dk = [A[0] - leg[1][0], A[1] - leg[1][1]], dl = Math.hypot(...dk) || 1, sd = [dk[0] / dl, dk[1] / dl];
+    if (front) return limb(add(A, sd, -1), add(A, sd, 2.5), [3.6, 3.8, 3.8, 3.4]);
+    let perp = [-sd[1], sd[0]]; if (perp[0] * side[0] + perp[1] * side[1] < 0) perp = [-perp[0], -perp[1]];
+    return limb(add(A, sd, 0.5), add(add(A, perp, 7), sd, 1.5), R.shoe);
+  };
+  const shapes = [];
+  const push = (cls, d) => shapes.push({ cls: front ? cls.replace(/-f$/, '') : cls, d });
+  // lejos → cerca
+  push('skin-f', limb(arms[1][0], arms[1][1], R.upper)); push('skin-f', limb(arms[1][1], arms[1][2], R.fore)); push('hand-f', limb(arms[1][2], add(arms[1][2], [arms[1][2][0] - arms[1][1][0], arms[1][2][1] - arms[1][1][1]], 0.12), [2.6, 2.9, 2.9, 2.5]));
+  push('leg-f', limb(legs[1][0], legs[1][1], R.thigh)); push('leg-f', limb(legs[1][1], legs[1][2], R.shin)); push('shoe-f', shoe(legs[1]));
+  push('skin', limb(W(0.9, 0), add(p.neck, u, NECK - 4), R.neck));
+  push('top', smooth((front ? FRONT_TORSO : SIDE_TORSO).map(([t, sl]) => W(t, sl)), true));
+  push('leggings', smooth((front ? FRONT_LOWER : SIDE_LOWER).map(([t, sl]) => W(t, sl)), false));
+  push('leg', limb(legs[0][0], legs[0][1], R.thigh)); push('leg', limb(legs[0][1], legs[0][2], R.shin)); push('shoe', shoe(legs[0]));
+  push('skin', limb(arms[0][0], arms[0][1], R.upper)); push('skin', limb(arms[0][1], arms[0][2], R.fore)); push('hand', limb(arms[0][2], add(arms[0][2], [arms[0][2][0] - arms[0][1][0], arms[0][2][1] - arms[0][1][1]], 0.12), [2.6, 2.9, 2.9, 2.5]));
   const joints = { hand0: arms[0][2], hand1: arms[1][2], elbow0: arms[0][1], knee0: legs[0][1], knee1: legs[1][1], foot0: legs[0][2], foot1: legs[1][2] };
-  return { head, angle, lines, joints };
+  return { head, angle, shapes, joints };
 }
 
 // Cabeza en coordenadas locales (0,0 = centro; arriba = -y). Piel clara, pelo castaño largo recogido.
@@ -67,20 +110,13 @@ function headSVG(A, B, mode, flip, animate) {
   const rot = animate && Math.abs(ra - rb) > 0.5
     ? `<animateTransform attributeName="transform" type="rotate" values="${f(ra)};${f(rb)};${f(rb)};${f(ra)};${f(ra)}" keyTimes="0;0.4;0.5;0.9;1" dur="${DUR}" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1;0 0 1 1"/>` : '';
   return `<g transform="translate(${ta})">${animate && ta !== tb ? animT(ta, tb) : ''}<g transform="rotate(${f(ra)})">${rot}` +
-    `<g transform="scale(${flip ? -1 : 1},1)">${headShape(mode)}</g></g></g>`;
+    `<g transform="scale(${flip ? -0.86 : 0.86},0.86)">${headShape(mode)}</g></g></g>`;
 }
 function bodySVG(A, B, animate) {
-  let s = '';
-  A.lines.forEach((l, i) => {
-    const m = B.lines[i];
-    if (l.dot) {
-      s += `<ellipse class="fig-${l.cls}" rx="5" ry="3.6" cx="${f(l.dot[0])}" cy="${f(l.dot[1])}">${animate ? anim('cx', f(l.dot[0]), f(m.dot[0])) + anim('cy', f(l.dot[1]), f(m.dot[1])) : ''}</ellipse>`;
-    } else {
-      const a = pts(l.pts), b = pts(m.pts);
-      s += `<polyline class="fig-${l.cls}" points="${a}">${animate && a !== b ? anim('points', a, b) : ''}</polyline>`;
-    }
-  });
-  return s;
+  return A.shapes.map((sh, k) => {
+    const b = B.shapes[k].d;
+    return `<path class="fig-${sh.cls}" d="${sh.d}">${animate && sh.d !== b ? anim('d', sh.d, b) : ''}</path>`;
+  }).join('');
 }
 
 const f = n => Math.round(n * 10) / 10;
@@ -170,7 +206,7 @@ const animT = (a, b) =>
 export function exerciseSVG(id, { animate = true, small = false, endPose = false } = {}) {
   const def = POSES[id];
   if (!def) return genericSVG(small);
-  let A = build(def.a), B = build(def.b);
+  let A = build(def.a, def), B = build(def.b, def);
   if (endPose) A = B;
   let s = `<svg class="fig${small ? ' fig-sm' : ''}" viewBox="0 0 200 170" role="img" aria-label="Ilustración del ejercicio">`;
   s += `<rect x="0" y="0" width="200" height="170" rx="18" class="fig-bg"/>`;
@@ -201,7 +237,7 @@ export function exerciseSVG(id, { animate = true, small = false, endPose = false
 function genericSVG(small) {
   const A = build({ ...STAND, hands: [[104, 105], [96, 105]], ab: [-1, -1] });
   let s = `<svg class="fig${small ? ' fig-sm' : ''}" viewBox="0 0 200 170" role="img" aria-label="Ejercicio personalizado"><rect width="200" height="170" rx="18" class="fig-bg"/><line x1="30" y1="161" x2="170" y2="161" class="fig-ground"/>`;
-  s += bodySVG(A, A, false) + headSVG(A, A, 'front', false, false) + '</svg>';
+  s += bodySVG(A, A, false) + headSVG(A, A, 'side', false, false) + '</svg>';
   return s;
 }
 

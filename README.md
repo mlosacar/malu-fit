@@ -67,6 +67,6 @@ Tus datos no se pierden al actualizar.
   funciona con fiabilidad desde iOS 18.4).
 - **Vibración:** Safari en iPhone no permite vibrar desde una web; solo hay aviso sonoro.
 - **Sonido con el modo silencio:** en iOS 17 o posterior la app intenta sonar aunque el iPhone esté en silencio; en versiones anteriores, el interruptor de silencio lo bloquea.
-- **Ilustraciones:** son figuras esquemáticas animadas (posición inicial ↔ final), no fotos ni vídeos.
+- **Ilustraciones:** son dibujos vectoriales animados de una mujer (posición inicial ↔ final), no fotos ni vídeos.
 - **Sin sincronización:** los datos no se comparten entre dispositivos. Para pasarlos a otro, usa exportar/importar.
 - **Calorías:** la app no las calcula; registras las que muestra la máquina.
