@@ -248,7 +248,13 @@ async function boot() {
   document.addEventListener('pointerdown', unlockAudio, { once: true });
   route();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e));
+    // Si se instala una versión nueva de la app, recarga una vez para usarla (los datos están guardados).
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(e => console.warn('SW', e));
   }
 }
 boot();
