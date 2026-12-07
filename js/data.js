@@ -1,15 +1,20 @@
 // Datos precargados de Malu Fit: ejercicios, rutina semanal y rutinas de cardio.
 
+import { EXTRA_EXERCISES, EXTRA_CARDIO } from './library.js';
+export { DEFAULT_ROUTINES } from './library.js';
+
 export const GROUPS = {
-  upper: 'Brazos, espalda y hombros',
-  core: 'Abdomen',
+  arms: 'Brazos: bíceps y tríceps',
+  shoulders: 'Hombros',
+  back: 'Pecho y espalda',
+  core: 'Abdomen y cintura',
   lower: 'Piernas y glúteos',
 };
 
 // type: 'reps' (repeticiones) o 'time' (segundos). reps: rango "10-12" o número.
-export const DEFAULT_EXERCISES = [
+const BASE_EXERCISES = [
   {
-    id: 'curl', name: 'Curl de bíceps', group: 'upper', type: 'reps', reps: '10-12', perSide: false,
+    id: 'curl', name: 'Curl de bíceps', group: 'arms', type: 'reps', reps: '10-12', perSide: false,
     muscles: ['Bíceps', 'Braquial', 'Antebrazo'],
     startWeight: '3–4 kg por mancuerna', increment: 0.5, equipment: 'Mancuernas', rest: 60,
     steps: [
@@ -21,7 +26,7 @@ export const DEFAULT_EXERCISES = [
     tips: 'Si necesitas balancear la espalda, el peso es demasiado alto.',
   },
   {
-    id: 'triceps', name: 'Extensión de tríceps', group: 'upper', type: 'reps', reps: '10-12', perSide: false,
+    id: 'triceps', name: 'Extensión de tríceps', group: 'arms', type: 'reps', reps: '10-12', perSide: false,
     muscles: ['Tríceps'],
     startWeight: '4–5 kg (una mancuerna con ambas manos)', increment: 0.5, equipment: 'Mancuerna', rest: 60,
     steps: [
@@ -33,7 +38,7 @@ export const DEFAULT_EXERCISES = [
     tips: 'Mantén las costillas abajo: evita arquear la zona lumbar.',
   },
   {
-    id: 'lateral', name: 'Elevaciones laterales', group: 'upper', type: 'reps', reps: '10-12', perSide: false,
+    id: 'lateral', name: 'Elevaciones laterales', group: 'shoulders', type: 'reps', reps: '10-12', perSide: false,
     muscles: ['Deltoides medio', 'Trapecio superior'],
     startWeight: '2–3 kg por mancuerna', increment: 0.5, equipment: 'Mancuernas', rest: 60,
     steps: [
@@ -45,7 +50,7 @@ export const DEFAULT_EXERCISES = [
     tips: 'No subas más allá de la altura del hombro ni encojas los hombros hacia las orejas.',
   },
   {
-    id: 'press', name: 'Press de hombros', group: 'upper', type: 'reps', reps: '10-12', perSide: false,
+    id: 'press', name: 'Press de hombros', group: 'shoulders', type: 'reps', reps: '10-12', perSide: false,
     muscles: ['Deltoides anterior y medio', 'Tríceps', 'Trapecio'],
     startWeight: '3–5 kg por mancuerna', increment: 0.5, equipment: 'Mancuernas', rest: 75,
     steps: [
@@ -57,7 +62,7 @@ export const DEFAULT_EXERCISES = [
     tips: 'Si arqueas la espalda para subir, reduce el peso o hazlo sentada con respaldo.',
   },
   {
-    id: 'row', name: 'Remo con mancuernas', group: 'upper', type: 'reps', reps: '10-12', perSide: false,
+    id: 'row', name: 'Remo con mancuernas', group: 'back', type: 'reps', reps: '10-12', perSide: false,
     muscles: ['Dorsal ancho', 'Romboides', 'Bíceps', 'Deltoides posterior'],
     startWeight: '5–6 kg por mancuerna', increment: 1, equipment: 'Mancuernas', rest: 75,
     steps: [
@@ -69,7 +74,7 @@ export const DEFAULT_EXERCISES = [
     tips: 'Puedes apoyar una mano en un banco y trabajar un brazo a la vez si te molesta la espalda baja.',
   },
   {
-    id: 'pullapart', name: 'Aperturas con liga', group: 'upper', type: 'reps', reps: '12-15', perSide: false,
+    id: 'pullapart', name: 'Aperturas con liga', group: 'back', type: 'reps', reps: '12-15', perSide: false,
     muscles: ['Deltoides posterior', 'Romboides', 'Trapecio medio'],
     startWeight: 'Liga ligera o media', increment: 0, equipment: 'Liga de resistencia', rest: 45,
     steps: [
@@ -178,8 +183,10 @@ export const DEFAULT_EXERCISES = [
   },
 ];
 
+export const DEFAULT_EXERCISES = [...BASE_EXERCISES, ...EXTRA_EXERCISES];
+
 // Rutinas de cardio. Segmentos en minutos.
-export const DEFAULT_CARDIO = [
+const BASE_CARDIO = [
   {
     id: 'treadmill20', name: 'Caminadora en colinas · 20 min', machine: 'treadmill',
     segments: [
@@ -212,6 +219,8 @@ export const DEFAULT_CARDIO = [
     ],
   },
 ];
+
+export const DEFAULT_CARDIO = [...BASE_CARDIO, ...EXTRA_CARDIO];
 
 // Rutina semanal. dow: 1 = lunes … 7 = domingo.
 // exercises: [{ exId, sets?: number|null, reps?: string|null }] — null = automático.

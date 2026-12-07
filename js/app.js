@@ -5,7 +5,7 @@ import { S, loadAll, saveSettings, todayPlan, dayPlan, estimateMinutes, activeSe
 import { ICONS, $, esc, toast, modal, confirmDialog, fmtDate, mondayOf, addDays, dowOf, unlockAudio } from './ui.js';
 import { DAY_NAMES, DAY_SHORT, MESSAGES } from './data.js';
 import { viewWorkout, startToday, viewCardioRun, viewSummary } from './workout.js';
-import { viewPlan, viewDay, viewExercise, viewCardioRoutine } from './plan.js';
+import { viewPlan, viewDay, viewExercise, viewCardioRoutine, viewRoutine } from './plan.js';
 import { viewProgress } from './progress.js';
 import { viewHistory, viewSession } from './history.js';
 import { viewWellness } from './wellness.js';
@@ -31,6 +31,7 @@ const ROUTES = [
   [/^#\/plan\/day\/(\d)$/, 'plan', m => viewDay(root, +m[1])],
   [/^#\/ex\/([\w-]+)$/, 'plan', m => viewExercise(root, m[1])],
   [/^#\/cardio\/([\w-]+)$/, 'plan', m => viewCardioRoutine(root, m[1])],
+  [/^#\/routine\/([\w-]+)$/, 'plan', m => viewRoutine(root, m[1])],
   [/^#\/workout$/, 'workout', () => viewWorkout(root)],
   [/^#\/run\/([\w-]+)$/, 'workout', m => viewCardioRun(root, m[1])],
   [/^#\/done\/([\w-]+)$/, 'history', m => viewSummary(root, m[1])],
@@ -182,7 +183,7 @@ async function viewSettings(el) {
       <p class="muted">Malu Fit no usa cuentas, analítica, publicidad ni servidores: no envía tus datos a ningún sitio. Guardar en la pantalla de inicio del iPhone ayuda a que iOS conserve los datos.</p>
       <button class="btn danger block" id="reset">Borrar todos los datos</button>
     </div>
-    <p class="muted" style="text-align:center">Malu Fit · versión 1.3</p>
+    <p class="muted" style="text-align:center">Malu Fit · versión 1.4</p>
   </section>`;
 
   const units = (st.units = { weight: 'lb', speed: 'mph', distance: 'mi', ...(st.units || {}) });

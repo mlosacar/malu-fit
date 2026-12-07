@@ -293,3 +293,16 @@ body.timer-open #app { padding-bottom: calc(130px + var(--safe-b)); }
 .fig .fig-shoe-f { fill: #ebe5dc; stroke: #cfc6b8; stroke-width: .8; }
 .fig-hair { fill: var(--hair); }
 .fig-tie { fill: var(--gold); }
+
+/* Selector de ejercicios */
+#pk-g { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+#pk-g .chip { white-space: nowrap; flex: none; }
+.item.picked { outline: 2px solid var(--petrol); }
+.pk-n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--petrol-dark); font-weight: 700; flex: none; }
+.item.picked .pk-n { background: var(--petrol); color: var(--white); }
+.pk-bar { position: sticky; bottom: calc(-22px - var(--safe-b)); background: var(--cream); padding: 10px 0 4px; margin-top: 8px; }
+.fig-bench { fill: #5d6b70; }
+.fig-bench-l { stroke: #8a979b; stroke-width: 4; stroke-linecap: round; }
+.fig .fig-cable { stroke: #5d6b70; stroke-width: 2; }
+.fig-anchor { fill: #5d6b70; }
+.modal > * { flex-shrink: 0; }

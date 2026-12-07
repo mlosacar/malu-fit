@@ -1,5 +1,5 @@
 // Almacenamiento local con IndexedDB. Nada sale del dispositivo.
-import { DEFAULT_EXERCISES, DEFAULT_PLAN, DEFAULT_CARDIO } from './data.js';
+import { DEFAULT_EXERCISES, DEFAULT_PLAN, DEFAULT_CARDIO, DEFAULT_ROUTINES } from './data.js';
 
 const DB_NAME = 'malufit';
 const DB_VERSION = 1;
@@ -70,6 +70,20 @@ export async function initData() {
     await db.setKV('settings', { ...DEFAULT_SETTINGS, startDate: todayISO() });
     await db.setKV('seeded', true);
   }
+  // Actualizaciones: añade ejercicios, cardio y rutinas prediseñadas nuevos sin tocar lo que ya editaste.
+  const exs = Object.fromEntries((await db.all('exercises')).map(e => [e.id, e]));
+  for (const e of DEFAULT_EXERCISES) {
+    if (!exs[e.id]) await db.put('exercises', { ...e });
+    else if (exs[e.id].group === 'upper') await db.put('exercises', { ...exs[e.id], group: e.group });
+  }
+  for (const e of Object.values(exs)) if (e.group === 'upper' && e.custom) await db.put('exercises', { ...e, group: 'arms' });
+  const cds = new Set((await db.all('cardio')).map(c => c.id));
+  for (const c of DEFAULT_CARDIO) if (!cds.has(c.id)) await db.put('cardio', JSON.parse(JSON.stringify(c)));
+  const routines = await db.getKV('routines', null) || [];
+  const have = new Set([...routines.map(r => r.id), ...(await db.getKV('routinesRemoved', []))]);
+  let added = false;
+  for (const r of DEFAULT_ROUTINES) if (!have.has(r.id)) { routines.push({ ...JSON.parse(JSON.stringify(r)), builtin: true }); added = true; }
+  if (added) await db.setKV('routines', routines);
   // Solicita almacenamiento persistente (evita que el navegador borre datos por espacio).
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) { /* sin soporte */ }
 }

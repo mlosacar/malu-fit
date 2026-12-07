@@ -3,17 +3,19 @@ import { db, uid, todayISO, DEFAULT_SETTINGS } from './db.js';
 import { parseDate, dowOf, mondayOf, addDays, fmtNum } from './ui.js';
 import { W, weightText } from './units.js';
 
-export const S = { settings: null, plan: null, exercises: {}, cardio: {}, sessions: [] };
+export const S = { settings: null, plan: null, exercises: {}, cardio: {}, sessions: [], routines: [] };
 
 export async function loadAll() {
   S.settings = { ...DEFAULT_SETTINGS, ...(await db.getKV('settings', {})) };
   S.plan = await db.getKV('plan');
+  S.routines = await db.getKV('routines', []);
   S.exercises = Object.fromEntries((await db.all('exercises')).map(e => [e.id, e]));
   S.cardio = Object.fromEntries((await db.all('cardio')).map(c => [c.id, c]));
   S.sessions = (await db.all('sessions')).sort((a, b) => a.date.localeCompare(b.date) || a.startedAt - b.startedAt);
 }
 export const saveSettings = () => db.setKV('settings', S.settings);
 export const savePlan = () => db.setKV('plan', S.plan);
+export const saveRoutines = () => db.setKV('routines', S.routines);
 export async function saveExercise(e) { S.exercises[e.id] = e; await db.put('exercises', e); }
 export async function saveCardio(c) { S.cardio[c.id] = c; await db.put('cardio', c); }
 export async function saveSession(s) {

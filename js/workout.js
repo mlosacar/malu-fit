@@ -18,11 +18,22 @@ export async function startToday(dow) {
   location.hash = '#/workout';
 }
 
+// Entrenar una rutina guardada (sin cambiar la semana).
+export async function startRoutine(r) {
+  if (activeSession()) { toast('Ya tienes un entrenamiento en curso'); location.hash = '#/workout'; return; }
+  const dow = ((new Date().getDay() + 6) % 7) + 1;
+  const s = newSessionFromPlan({ dow, title: r.name, type: 'strength', exercises: r.exercises, cardio: r.cardio });
+  await saveSession(s);
+  location.hash = '#/workout';
+}
+
 function pickDay() {
   const opts = S.plan.days.filter(d => d.type !== 'rest');
   const m = modal(`<h3>Hoy es día de descanso</h3><p class="muted">Si te apetece, puedes elegir otra rutina:</p>
     <div class="list">${opts.map(d => `<button class="item" data-dow="${d.dow}"><div class="grow"><div class="title">${esc(d.title)}</div><div class="sub">${DAY_NAMES[d.dow]} · ~${estimateMinutes(d)} min</div></div>${ICONS.chevR.replace('<svg', '<svg class="chev"')}</button>`).join('')}</div>`);
+  m.el.insertAdjacentHTML('beforeend', `<button class="btn ghost block" id="pd-rt" style="margin-top:10px">Ver todas las rutinas</button>`);
   m.el.addEventListener('click', e => { const b = e.target.closest('[data-dow]'); if (b) { m.close(); startToday(+b.dataset.dow); } });
+  m.el.querySelector('#pd-rt').onclick = () => { m.close(); sessionStorage.setItem('planTab', 'routines'); location.hash = '#/plan'; };
 }
 
 // ---------- Temporizador inferior (descanso / trabajo) ----------
@@ -84,7 +95,9 @@ export async function viewWorkout(root) {
 function pickDayAny() {
   const opts = S.plan.days.filter(d => d.type !== 'rest');
   const m = modal(`<h3>Elige una rutina</h3><div class="list">${opts.map(d => `<button class="item" data-dow="${d.dow}"><div class="grow"><div class="title">${esc(d.title)}</div><div class="sub">${DAY_NAMES[d.dow]}</div></div></button>`).join('')}</div>`);
+  m.el.insertAdjacentHTML('beforeend', `<button class="btn ghost block" id="pd-rt" style="margin-top:10px">Ver todas las rutinas</button>`);
   m.el.addEventListener('click', e => { const b = e.target.closest('[data-dow]'); if (b) { m.close(); startToday(+b.dataset.dow); } });
+  m.el.querySelector('#pd-rt').onclick = () => { m.close(); sessionStorage.setItem('planTab', 'routines'); location.hash = '#/plan'; };
 }
 
 function render(root, s) {

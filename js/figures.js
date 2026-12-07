@@ -197,6 +197,162 @@ const POSES = {
   },
 };
 
+// ---- Ejercicios añadidos ----
+const LIE = { hip: [72, 122], neck: [116, 122], feet: [[56, 160], [58, 160]], lb: [-1, -1] };          // boca arriba en banco
+const FLOOR = { hip: [78, 150], neck: [122, 150], lb: [1, 1] };                                       // boca arriba en el suelo
+const KNEEL = { hip: [70, 104], neck: [114, 106], feet: [[76, 160], [42, 128]], lb: [1, 1] };         // rodilla y mano en banco
+const QUAD = { hip: [74, 130], neck: [117, 120], straightArms: true, hands: [[112, 158], [110, 158]] };       // cuadrupedia
+const SIDE = { hip: [86, 148], neck: [130, 144], sw: 10, hw: 5, hands: [[118, 156], [146, 152]], ab: [1, 1] }; // de lado
+const FLAT_BENCH = { x1: 34, x2: 140, y: 127 };
+const KNEEL_BENCH = { x1: 30, x2: 132, y: 128 };
+Object.assign(POSES, {
+  skullcrusher: {
+    a: { ...LIE, hands: [[113, 78], [111, 78]], ab: [1, 1] },
+    b: { ...LIE, hands: [[132, 108], [130, 108]], ab: [1, 1] },
+    props: [{ t: 'db', at: 'hand0' }, { t: 'db', at: 'hand1', far: true }], face: -1, bench: FLAT_BENCH,
+  },
+  closepress: {
+    a: { ...LIE, hands: [[113, 78], [111, 78]], ab: [1, 1] },
+    b: { ...LIE, hands: [[100, 108], [98, 108]], ab: [-1, -1] },
+    props: [{ t: 'db', at: 'hand0', vertical: true }], face: -1, bench: FLAT_BENCH,
+  },
+  chestpress: {
+    a: { ...LIE, hands: [[113, 78], [111, 78]], ab: [1, 1] },
+    b: { ...LIE, hands: [[98, 110], [96, 110]], ab: [-1, -1] },
+    props: [{ t: 'db', at: 'hand0' }, { t: 'db', at: 'hand1', far: true }], face: -1, bench: FLAT_BENCH,
+  },
+  chestfly: {
+    a: { ...LIE, hands: [[113, 78], [111, 78]], ab: [1, 1] },
+    b: { ...LIE, hands: [[126, 134], [124, 134]], ab: [1, 1] },
+    props: [{ t: 'db', at: 'hand0' }, { t: 'db', at: 'hand1', far: true }], face: -1, bench: FLAT_BENCH,
+  },
+  kickback: {
+    a: { ...KNEEL, hands: [[88, 128], [118, 128]], ab: [1, 1] },
+    b: { ...KNEEL, hands: [[66, 108], [118, 128]], ab: [1, 1] },
+    props: [{ t: 'db', at: 'hand0' }], bench: KNEEL_BENCH,
+  },
+  row1: {
+    a: { ...KNEEL, hands: [[108, 146], [118, 128]], ab: [-1, 1] },
+    b: { ...KNEEL, hands: [[94, 116], [118, 128]], ab: [1, 1] },
+    props: [{ t: 'db', at: 'hand0' }], bench: KNEEL_BENCH,
+  },
+  concentration: {
+    a: { hip: [88, 120], neck: [110, 82], feet: [[124, 160], [122, 160]], lb: [-1, -1], hands: [[116, 134], [120, 120]], ab: [-1, 1] },
+    b: { hip: [88, 120], neck: [110, 82], feet: [[124, 160], [122, 160]], lb: [-1, -1], hands: [[118, 102], [120, 120]], ab: [-1, 1] },
+    props: [{ t: 'db', at: 'hand0' }], bench: { x1: 50, x2: 110, y: 125 },
+  },
+  inclinecurl: {
+    a: { hip: [94, 124], neck: [72, 84], feet: [[134, 160], [132, 160]], lb: [-1, -1], hands: [[78, 128], [76, 128]], ab: [-1, -1] },
+    b: { hip: [94, 124], neck: [72, 84], feet: [[134, 160], [132, 160]], lb: [-1, -1], hands: [[92, 92], [90, 92]], ab: [1, 1] },
+    props: [{ t: 'db', at: 'hand0' }, { t: 'db', at: 'hand1', far: true }], bench: { x1: 74, x2: 120, y: 129, back: [[84, 130], [56, 74]] },
+  },
+  hammer: {
+    a: { ...STAND, hands: [[101, 105], [99, 105]], ab: [-1, -1] },
+    b: { ...STAND, hands: [[113, 68], [111, 68]], ab: [1, 1] },
+    props: [{ t: 'db', at: 'hand0', vertical: true }, { t: 'db', at: 'hand1', far: true, vertical: true }],
+  },
+  bandcurl: {
+    a: { ...STAND, hands: [[101, 105], [99, 105]], ab: [-1, -1] },
+    b: { ...STAND, hands: [[113, 68], [111, 68]], ab: [1, 1] },
+    props: [{ t: 'band', from: 'foot0', to: 'hand0' }],
+  },
+  pushdown: {
+    a: { hip: [100, 104], neck: [106, 61], feet: [[101, 160], [99, 160]], lb: [1, 1], hands: [[122, 90], [120, 90]], ab: [-1, -1] },
+    b: { hip: [100, 104], neck: [106, 61], feet: [[101, 160], [99, 160]], lb: [1, 1], hands: [[114, 112], [112, 112]], ab: [-1, -1] },
+    props: [{ t: 'cable', from: [150, 14], to: 'hand0' }], machine: true,
+  },
+  bandpushdown: {
+    a: { hip: [100, 104], neck: [106, 61], feet: [[101, 160], [99, 160]], lb: [1, 1], hands: [[122, 90], [120, 90]], ab: [-1, -1] },
+    b: { hip: [100, 104], neck: [106, 61], feet: [[101, 160], [99, 160]], lb: [1, 1], hands: [[114, 112], [112, 112]], ab: [-1, -1] },
+    props: [{ t: 'band', from: [150, 14], to: 'hand0' }], anchor: [150, 14],
+  },
+  frontraise: {
+    a: { ...STAND, straightArms: true, hands: [[104, 106], [100, 106]] },
+    b: { ...STAND, straightArms: true, hands: [[145, 66], [100, 106]] },
+    props: [{ t: 'db', at: 'hand0' }, { t: 'db', at: 'hand1', far: true }],
+  },
+  reardelt: {
+    a: { hip: [84, 122], neck: [120, 102], feet: [[122, 160], [120, 160]], lb: [-1, -1], hands: [[118, 142], [116, 142]], ab: [-1, -1] },
+    b: { hip: [84, 122], neck: [120, 102], feet: [[122, 160], [120, 160]], lb: [-1, -1], hands: [[132, 112], [130, 112]], ab: [1, 1] },
+    props: [{ t: 'db', at: 'hand0' }, { t: 'db', at: 'hand1', far: true }], bench: { x1: 50, x2: 104, y: 127 },
+  },
+  bandlateral: {
+    a: { hip: [100, 104], neck: [100, 60], sw: 12, hw: 6, hands: [[121, 103], [79, 103]], feet: [[108, 160], [92, 160]], ab: [-1, 1], lb: [1, -1] },
+    b: { hip: [100, 104], neck: [100, 60], sw: 12, hw: 6, hands: [[156, 66], [44, 66]], feet: [[108, 160], [92, 160]], ab: [1, -1], lb: [1, -1] },
+    props: [{ t: 'band', from: [100, 160], to: 'hand0' }, { t: 'band', from: [100, 160], to: 'hand1' }], front: true,
+  },
+  crunch: {
+    a: { ...FLOOR, feet: [[52, 157], [54, 157]], hands: [[106, 146], [104, 146]], ab: [-1, -1] },
+    b: { ...FLOOR, neck: [118, 136], feet: [[52, 157], [54, 157]], hands: [[100, 136], [98, 136]], ab: [-1, -1] },
+    props: [], floor: true, face: -1,
+  },
+  heeltouch: {
+    a: { ...FLOOR, neck: [118, 138], feet: [[52, 157], [54, 157]], hands: [[84, 150], [82, 150]], ab: [1, 1] },
+    b: { ...FLOOR, neck: [117, 136], feet: [[52, 157], [54, 157]], hands: [[66, 154], [82, 150]], ab: [1, 1] },
+    props: [], floor: true, face: -1,
+  },
+  bicycle: {
+    a: { ...FLOOR, neck: [118, 137], feet: [[60, 114], [26, 140]], hands: [[128, 132], [126, 132]], ab: [-1, -1] },
+    b: { ...FLOOR, neck: [118, 137], feet: [[26, 140], [60, 114]], hands: [[128, 132], [126, 132]], ab: [-1, -1] },
+    props: [], floor: true, face: -1,
+  },
+  bandbicycle: {
+    a: { ...FLOOR, neck: [118, 137], feet: [[60, 114], [26, 140]], hands: [[128, 132], [126, 132]], ab: [-1, -1] },
+    b: { ...FLOOR, neck: [118, 137], feet: [[26, 140], [60, 114]], hands: [[128, 132], [126, 132]], ab: [-1, -1] },
+    props: [{ t: 'band', from: 'foot0', to: 'foot1' }], floor: true, face: -1,
+  },
+  toetap: {
+    a: { ...FLOOR, feet: [[50, 122], [52, 122]], hands: [[90, 155], [88, 155]], ab: [1, 1] },
+    b: { ...FLOOR, feet: [[46, 156], [52, 122]], hands: [[90, 155], [88, 155]], ab: [1, 1] },
+    props: [], floor: true, face: -1,
+  },
+  bandcrunch: {
+    a: { ...FLOOR, feet: [[52, 157], [54, 157]], hands: [[166, 148], [164, 148]], ab: [1, 1] },
+    b: { ...FLOOR, neck: [117, 137], feet: [[52, 157], [54, 157]], hands: [[84, 136], [82, 136]], ab: [1, 1] },
+    props: [{ t: 'band', from: [192, 150], to: 'hand0' }], floor: true, face: -1, anchor: [192, 150],
+  },
+  pallof: {
+    a: { ...STAND, hands: [[114, 82], [112, 82]], ab: [1, 1] },
+    b: { ...STAND, straightArms: true, hands: [[144, 80], [142, 80]] },
+    props: [{ t: 'band', from: [20, 80], to: 'hand0' }], anchor: [20, 80],
+  },
+  glutebridge: {
+    a: { hip: [100, 153], neck: [56, 152], hands: [[96, 157], [94, 157]], feet: [[128, 158], [126, 158]], ab: [1, 1], lb: [-1, -1] },
+    b: { hip: [98, 128], neck: [56, 152], hands: [[96, 157], [94, 157]], feet: [[128, 158], [126, 158]], ab: [1, 1], lb: [-1, -1] },
+    props: [], floor: true,
+  },
+  sidelegraise: {
+    a: { ...SIDE, feet: [[34, 152], [34, 156]], lb: [1, 1] },
+    b: { ...SIDE, feet: [[40, 118], [34, 156]], lb: [1, 1] },
+    props: [], floor: true, front: true,
+  },
+  bandsidelegraise: {
+    a: { ...SIDE, feet: [[34, 152], [34, 156]], lb: [1, 1] },
+    b: { ...SIDE, feet: [[40, 118], [34, 156]], lb: [1, 1] },
+    props: [{ t: 'band', from: 'foot0', to: 'foot1' }], floor: true, front: true,
+  },
+  innerthigh: {
+    a: { ...SIDE, feet: [[70, 150], [34, 156]], lb: [1, 1] },
+    b: { ...SIDE, feet: [[70, 150], [36, 140]], lb: [1, 1] },
+    props: [], floor: true, front: true,
+  },
+  clamshell: {
+    a: { ...SIDE, feet: [[54, 152], [54, 156]], lb: [1, 1] },
+    b: { ...SIDE, feet: [[58, 146], [54, 156]], lb: [1, 1] },
+    props: [{ t: 'band', from: 'knee0', to: 'knee1' }], floor: true, front: true,
+  },
+  donkey: {
+    a: { ...QUAD, feet: [[46, 158], [44, 158]], lb: [-1, -1] },
+    b: { ...QUAD, feet: [[46, 100], [44, 158]], lb: [-1, -1] },
+    props: [], floor: true,
+  },
+  banddonkey: {
+    a: { ...QUAD, feet: [[46, 158], [44, 158]], lb: [-1, -1] },
+    b: { ...QUAD, feet: [[20, 118], [44, 158]], lb: [-1, -1] },
+    props: [{ t: 'band', from: 'foot0', to: 'foot1' }], floor: true,
+  },
+});
+
 const DUR = '2.6s';
 const anim = (attr, a, b) =>
   `<animate attributeName="${attr}" values="${a};${b};${b};${a};${a}" keyTimes="0;0.4;0.5;0.9;1" dur="${DUR}" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1;0 0 1 1"/>`;
@@ -212,6 +368,14 @@ export function exerciseSVG(id, { animate = true, small = false, endPose = false
   s += `<rect x="0" y="0" width="200" height="170" rx="18" class="fig-bg"/>`;
   if (def.floor) s += `<rect x="8" y="158" width="184" height="5" rx="2.5" class="fig-mat"/>`;
   else s += `<line x1="30" y1="161" x2="170" y2="161" class="fig-ground"/>`;
+  if (def.machine) s += `<rect x="146" y="8" width="10" height="153" rx="3" class="fig-machine"/><circle cx="150" cy="14" r="4" class="fig-machine"/>`;
+  if (def.anchor) s += `<circle cx="${def.anchor[0]}" cy="${def.anchor[1]}" r="3.5" class="fig-anchor"/>`;
+  if (def.bench) {
+    const b = def.bench;
+    if (b.back) s += `<line x1="${b.back[0][0]}" y1="${b.back[0][1]}" x2="${b.back[1][0]}" y2="${b.back[1][1]}" class="fig-bench-l"/>`;
+    s += `<line x1="${b.x1 + 8}" y1="${b.y + 4}" x2="${b.x1 + 8}" y2="160" class="fig-bench-l"/><line x1="${b.x2 - 8}" y1="${b.y + 4}" x2="${b.x2 - 8}" y2="160" class="fig-bench-l"/>`;
+    s += `<rect x="${b.x1}" y="${b.y}" width="${b.x2 - b.x1}" height="7" rx="3.5" class="fig-bench"/>`;
+  }
   s += bodySVG(A, B, animate);
   s += headSVG(A, B, def.front ? 'front' : 'side', def.face === -1, animate);
   for (const p of def.props || []) {
@@ -222,9 +386,10 @@ export function exerciseSVG(id, { animate = true, small = false, endPose = false
         ? `<rect x="-3" y="-9" width="6" height="18" rx="2"/><rect x="-6" y="-11" width="12" height="5" rx="2"/><rect x="-6" y="6" width="12" height="5" rx="2"/>`
         : `<rect x="-9" y="-3" width="18" height="6" rx="2"/><rect x="-11" y="-6" width="5" height="12" rx="2"/><rect x="6" y="-6" width="5" height="12" rx="2"/>`;
       s += `<g class="fig-db${p.far ? ' far' : ''}" transform="translate(${ta})">${shape}${animate ? animT(ta, tb) : ''}</g>`;
-    } else if (p.t === 'band') {
-      const a = pts([A.joints[p.from], A.joints[p.to]]), b = pts([B.joints[p.from], B.joints[p.to]]);
-      s += `<polyline class="fig-band" points="${a}">${animate ? anim('points', a, b) : ''}</polyline>`;
+    } else if (p.t === 'band' || p.t === 'cable') {
+      const J = (P, k) => Array.isArray(k) ? k : P.joints[k];
+      const a = pts([J(A, p.from), J(A, p.to)]), b = pts([J(B, p.from), J(B, p.to)]);
+      s += `<polyline class="fig-${p.t}" points="${a}">${animate && a !== b ? anim('points', a, b) : ''}</polyline>`;
     } else if (p.t === 'ring') {
       const ja = A.joints[p.at], jb = B.joints[p.at];
       s += `<circle class="fig-ring" r="6" cx="${f(ja[0])}" cy="${f(ja[1])}">${animate ? anim('cx', f(ja[0]), f(jb[0])) + anim('cy', f(ja[1]), f(jb[1])) : ''}</circle>`;
