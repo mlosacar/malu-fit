@@ -4,6 +4,7 @@ import { S, saveSession, deleteSession, doneSessions, sessionProgress, sessionMi
   newSessionFromPlan, dayPlan, personalRecords, strengthHistory } from './store.js';
 import { ICONS, $, $$, esc, toast, modal, confirmDialog, fmtNum, fmtDate, barChart, mondayOf, addDays, parseDate, num, dowOf } from './ui.js';
 import { MONTHS, DAY_NAMES, FEELINGS } from './data.js';
+import { W, D, V } from './units.js';
 
 let cur = null, sel = null;
 const chev = ICONS.chevR.replace('<svg', '<svg class="chev"');
@@ -72,7 +73,7 @@ export async function viewHistory(root) {
         <tr><td>Sesiones</td>${cmp(tw.sessions, lw.sessions)}</tr>
         <tr><td>Minutos</td>${cmp(tw.minutes, lw.minutes)}</tr>
         <tr><td>Cardio (min)</td>${cmp(tw.cardio, lw.cardio)}</tr>
-        <tr><td>Volumen (kg)</td>${cmp(tw.volume, lw.volume)}</tr>
+        <tr><td>Volumen (${W.label()})</td>${cmp(W.show(tw.volume), W.show(lw.volume))}</tr>
       </tbody></table></div>
 
     <div class="card"><h3 style="margin-bottom:4px">Minutos por semana</h3><p class="muted" style="margin-bottom:6px">Últimas 8 semanas (la actual en azul petróleo)</p>${barChart(weeks, { unit: 'min' })}</div>
@@ -82,7 +83,7 @@ export async function viewHistory(root) {
 
     ${exWithHist.length ? `<div class="card"><h3 style="margin-bottom:6px">Historial por ejercicio</h3>${exWithHist.map(e => {
       const h = strengthHistory(e.id); const l = h[h.length - 1];
-      return `<a class="item" href="#/ex/${e.id}" style="text-decoration:none"><div class="grow"><div class="title">${esc(e.name)}</div><div class="sub">${h.length} sesiones · última ${fmtDate(l.date, { short: true })}${l.best != null ? ` · ${fmtNum(l.best)} ${l.unit}` : ''}</div></div>${chev}</a>`; }).join('')}</div>` : ''}
+      return `<a class="item" href="#/ex/${e.id}" style="text-decoration:none"><div class="grow"><div class="title">${esc(e.name)}</div><div class="sub">${h.length} sesiones · última ${fmtDate(l.date, { short: true })}${l.best != null ? ` · ${l.unit === 'kg' ? W.fmt(l.best) : l.best + ' ' + l.unit}` : ''}</div></div>${chev}</a>`; }).join('')}</div>` : ''}
   </section>`;
 
   $('#h-prev', root).onclick = () => { cur.m--; if (cur.m < 0) { cur.m = 11; cur.y--; } viewHistory(root); };
@@ -118,17 +119,17 @@ export function viewSession(root, id) {
         <label class="field">Duración (min)<input type="text" inputmode="numeric" id="s-dur" value="${sessionMinutes(s)}"></label>
       </div>
       ${s.items.map((it, i) => it.kind === 'ex' ? `<div class="card" data-i="${i}"><div class="card-title"><h3>${esc(it.name)}</h3><span class="muted">${esc(it.targetReps)} ${it.type === 'time' ? 's' : 'rep'}</span></div>
-        <div class="set-head"><span>#</span><span>${it.type === 'time' ? '—' : 'Peso (kg)'}</span><span>${it.type === 'time' ? 'Seg.' : 'Reps'}</span><span>Hecho</span></div>
+        <div class="set-head"><span>#</span><span>${it.type === 'time' ? '—' : `Peso (${W.label()})`}</span><span>${it.type === 'time' ? 'Seg.' : 'Reps'}</span><span>Hecho</span></div>
         ${it.sets.map((x, k) => `<div class="set-row" data-k="${k}"><span class="num-badge">${k + 1}</span>
-          ${it.type === 'time' ? '<span></span>' : `<input type="text" inputmode="decimal" data-f="weight" value="${x.weight ?? ''}" placeholder="kg">`}
+          ${it.type === 'time' ? '<span></span>' : `<input type="text" inputmode="decimal" data-f="weight" value="${W.show(x.weight) ?? ''}" placeholder="${W.label()}">`}
           <input type="text" inputmode="numeric" data-f="reps" value="${x.reps ?? ''}">
           <button class="check ${x.done ? 'on' : ''}" data-a="done">${ICONS.check}</button></div>`).join('')}
         <div class="row" style="margin-top:8px"><button class="btn ghost small" data-a="add">${ICONS.plus} Serie</button>${it.sets.length > 1 ? `<button class="btn ghost small" data-a="rm">${ICONS.minus} Serie</button>` : ''}</div></div>`
       : `<div class="card" data-i="${i}"><div class="card-title"><h3>${esc(it.name)}</h3><button class="check ${it.done ? 'on' : ''}" data-a="cdone">${ICONS.check}</button></div>
         <div class="grid2">
           <label class="field">Duración (min)<input type="text" inputmode="decimal" data-c="duration" value="${it.duration ?? ''}"></label>
-          <label class="field">Distancia (km)<input type="text" inputmode="decimal" data-c="distance" value="${it.distance ?? ''}"></label>
-          <label class="field">Velocidad media<input type="text" inputmode="decimal" data-c="speed" value="${it.speed ?? ''}"></label>
+          <label class="field">Distancia (${D.label()})<input type="text" inputmode="decimal" data-c="distance" value="${D.show(it.distance) ?? ''}"></label>
+          <label class="field">Velocidad media (${V.label()})<input type="text" inputmode="decimal" data-c="speed" value="${V.show(it.speed) ?? ''}"></label>
           <label class="field">Calorías (máquina)<input type="text" inputmode="numeric" data-c="calories" value="${it.calories ?? ''}"></label>
         </div></div>`).join('')}
       <div class="card stack"><h3>Cómo me sentí</h3>
@@ -146,8 +147,8 @@ export function viewSession(root, id) {
       const card = e.target.closest('[data-i]'); if (!card) return;
       const it = s.items[+card.dataset.i];
       const f = e.target.closest('[data-f]'); const c = e.target.closest('[data-c]');
-      if (f && it.kind === 'ex') { it.sets[+f.closest('[data-k]').dataset.k][f.dataset.f] = num(f.value); save(); }
-      if (c) { it[c.dataset.c] = num(c.value); save(); }
+      if (f && it.kind === 'ex') { it.sets[+f.closest('[data-k]').dataset.k][f.dataset.f] = f.dataset.f === 'weight' ? W.store(num(f.value)) : num(f.value); save(); }
+      if (c) { const k = c.dataset.c, v = num(c.value); it[k] = k === 'distance' ? D.store(v) : k === 'speed' ? V.store(v) : v; save(); }
     });
     root.querySelector('.view').addEventListener('click', e => {
       const b = e.target.closest('[data-a]'); if (!b) return;

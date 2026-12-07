@@ -5,6 +5,7 @@ import { S, saveSession, deleteSession, todayPlan, dayPlan, newSessionFromPlan, 
 import { ICONS, $, $$, esc, toast, modal, confirmDialog, mmss, fmtNum, fmtDate, beep, keepAwake, unlockAudio, num } from './ui.js';
 import { exerciseSVG, cardioSVG } from './figures.js';
 import { DAY_NAMES, FEELINGS } from './data.js';
+import { W, D, V, weightText } from './units.js';
 
 // ---------- Iniciar ----------
 export async function startToday(dow) {
@@ -133,12 +134,12 @@ function exerciseBlock(s, it) {
   const ex = S.exercises[it.exId] || { steps: [], muscles: [], startWeight: '', tips: '', rest: 60 };
   const last = lastPerformance(it.exId, s.id);
   const isTime = it.type === 'time';
-  const lastTxt = last ? last.sets.filter(x => x.done).map(x => isTime ? `${x.reps} s` : `${x.weight != null ? fmtNum(x.weight) + ' kg' : 'sin peso'} × ${x.reps ?? '—'}`).join(' · ') : null;
+  const lastTxt = last ? last.sets.filter(x => x.done).map(x => isTime ? `${x.reps} s` : `${x.weight != null ? W.fmt(x.weight) : 'sin peso'} × ${x.reps ?? '—'}`).join(' · ') : null;
   const rows = it.sets.map((x, k) => `
     <div class="set-row ${x.done ? 'done' : ''}" data-k="${k}">
       <span class="num-badge">${k + 1}</span>
       ${isTime ? `<button class="btn light small" data-act="work" style="min-height:50px;padding:0 8px">${ICONS.play} ${x.reps || 30} s</button>` :
-        `<div class="stepper"><button data-act="w-" aria-label="Menos peso">−</button><input type="text" inputmode="decimal" data-f="weight" value="${x.weight ?? ''}" placeholder="kg"><button data-act="w+" aria-label="Más peso">+</button></div>`}
+        `<div class="stepper"><button data-act="w-" aria-label="Menos peso">−</button><input type="text" inputmode="decimal" data-f="weight" value="${W.show(x.weight) ?? ''}" placeholder="${W.label()}"><button data-act="w+" aria-label="Más peso">+</button></div>`}
       <div class="stepper"><button data-act="r-" aria-label="Menos">−</button><input type="text" inputmode="numeric" data-f="reps" value="${x.reps ?? ''}" placeholder="${isTime ? 's' : 'rep'}"><button data-act="r+" aria-label="Más">+</button></div>
       <button class="check ${x.done ? 'on' : ''}" data-act="done" aria-label="Serie completada">${ICONS.check}</button>
     </div>`).join('');
@@ -152,14 +153,14 @@ function exerciseBlock(s, it) {
     <div class="card">
       <div class="row between"><div><div class="muted">Objetivo</div><b style="font-size:18px">${it.sets.length} series × ${esc(it.targetReps)} ${isTime ? 's' : 'rep'}${it.perSide ? (isTime ? ' por lado' : ' por lado') : ''}</b></div>
       <button class="btn ghost small" data-act="adjust">${ICONS.edit} Ajustar</button></div>
-      <div class="muted" style="margin-top:6px">Descanso ${ex.rest || S.settings.restDefault} s · Peso orientativo: ${esc(ex.startWeight)}</div>
+      <div class="muted" style="margin-top:6px">Descanso ${ex.rest || S.settings.restDefault} s · Peso orientativo: ${esc(weightText(ex.startWeight))}</div>
     </div>
     ${lastTxt ? `<div class="hint petrol">${ICONS.clock}<div><b>Última vez (${fmtDate(last.date, { short: true })}):</b> ${esc(lastTxt)}</div></div>` : ''}
     <div class="hint">${ICONS.spark}<div>${esc(recommendation(ex, last))}</div></div>
     <details class="howto card"><summary>Cómo hacerlo ${ICONS.down.replace('<svg', '<svg style="width:20px;height:20px"')}</summary>
       <ol>${(ex.steps || []).map(p => `<li>${esc(p)}</li>`).join('')}</ol>${ex.tips ? `<p class="muted">${esc(ex.tips)}</p>` : ''}</details>
     <div class="card" id="sets">
-      <div class="set-head"><span>#</span><span>${isTime ? 'Temporizador' : 'Peso (kg)'}</span><span>${isTime ? 'Segundos' : 'Reps'}</span><span>Hecho</span></div>
+      <div class="set-head"><span>#</span><span>${isTime ? 'Temporizador' : `Peso (${W.label()})`}</span><span>${isTime ? 'Segundos' : 'Reps'}</span><span>Hecho</span></div>
       ${rows}
       <div class="row sets-actions" style="margin-top:10px"><button class="btn ghost small" data-act="addset">${ICONS.plus} Serie</button>
       ${it.sets.length > 1 ? `<button class="btn ghost small" data-act="delset">${ICONS.minus} Serie</button>` : ''}
@@ -170,12 +171,12 @@ function exerciseBlock(s, it) {
 function bindExercise(root, s, it, idx) {
   const ex = S.exercises[it.exId] || {};
   const rest = ex.rest || S.settings.restDefault;
-  const inc = ex.increment || 0.5;
+  const inc = W.step(ex.increment);
   const box = $('#wk', root);
   box.addEventListener('input', e => {
     const inp = e.target.closest('[data-f]'); if (!inp) return;
     const k = +inp.closest('.set-row').dataset.k;
-    it.sets[k][inp.dataset.f] = num(inp.value);
+    it.sets[k][inp.dataset.f] = inp.dataset.f === 'weight' ? W.store(num(inp.value)) : num(inp.value);
     queueSave(s);
   });
   box.addEventListener('click', e => {
@@ -183,8 +184,9 @@ function bindExercise(root, s, it, idx) {
     const row = b.closest('.set-row'); const k = row ? +row.dataset.k : null; const set = k != null ? it.sets[k] : null;
     const a = b.dataset.act;
     const setVal = (f, v) => { set[f] = v; row.querySelector(`[data-f="${f}"]`).value = v ?? ''; queueSave(s); };
-    if (a === 'w-') setVal('weight', Math.max(0, +((set.weight || 0) - inc).toFixed(2)));
-    else if (a === 'w+') setVal('weight', +((set.weight || 0) + inc).toFixed(2));
+    const setW = d => { set.weight = W.store(d); row.querySelector('[data-f="weight"]').value = d; queueSave(s); };
+    if (a === 'w-') setW(Math.max(0, +((W.show(set.weight) || 0) - inc).toFixed(2)));
+    else if (a === 'w+') setW(+((W.show(set.weight) || 0) + inc).toFixed(2));
     else if (a === 'r-') setVal('reps', Math.max(0, (set.reps || 0) - (it.type === 'time' ? 5 : 1)));
     else if (a === 'r+') setVal('reps', (set.reps || 0) + (it.type === 'time' ? 5 : 1));
     else if (a === 'done') {
@@ -253,8 +255,8 @@ function cardioBlock(s, it) {
 function cardioFields(it) {
   return `<div class="grid2">
     <label class="field">Duración (min)<input type="text" inputmode="decimal" data-c="duration" value="${it.duration ?? ''}" placeholder="${it.plannedMin || ''}"></label>
-    <label class="field">Distancia (km)<input type="text" inputmode="decimal" data-c="distance" value="${it.distance ?? ''}"></label>
-    <label class="field">${it.machine === 'elliptical' ? 'Velocidad / RPM media' : 'Velocidad media (km/h)'}<input type="text" inputmode="decimal" data-c="speed" value="${it.speed ?? ''}"></label>
+    <label class="field">Distancia (${D.label()})<input type="text" inputmode="decimal" data-c="distance" value="${D.show(it.distance) ?? ''}"></label>
+    <label class="field">Velocidad media (${V.label()})<input type="text" inputmode="decimal" data-c="speed" value="${V.show(it.speed) ?? ''}"></label>
     <label class="field">Calorías (según máquina)<input type="text" inputmode="numeric" data-c="calories" value="${it.calories ?? ''}"></label>
   </div>
   <label class="field">Intensidad percibida</label>
@@ -262,7 +264,7 @@ function cardioFields(it) {
   <div class="row between muted" style="font-size:12px"><span>Muy suave</span><span>Muy intensa</span></div>`;
 }
 function bindCardioFields(el, it, save) {
-  el.addEventListener('input', e => { const f = e.target.closest('[data-c]'); if (f) { it[f.dataset.c] = num(f.value); save(); } });
+  el.addEventListener('input', e => { const f = e.target.closest('[data-c]'); if (f) { const k = f.dataset.c, v = num(f.value); it[k] = k === 'distance' ? D.store(v) : k === 'speed' ? V.store(v) : v; save(); } });
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-scale="rpe"] button'); if (!b) return;
     it.rpe = +b.dataset.v; $$('[data-scale="rpe"] button', el).forEach(x => x.classList.toggle('on', x === b)); save();
@@ -282,7 +284,7 @@ export function segmentsTable(r, curIdx, adj = adjustSeg) {
     r.machine === 'elliptical' ? '<th>Min</th><th>Nivel</th><th>Ritmo (RPM)</th>' : '<th>Min</th><th>Indicación</th>';
   const rows = r.segments.map((g, k) => {
     const a = adj(r, g);
-    const cells = r.machine === 'treadmill' ? `<td>${fmtNum(a.speed)} km/h</td><td>${fmtNum(a.incline)}%</td>` :
+    const cells = r.machine === 'treadmill' ? `<td>${fmtNum(a.speed)} ${V.label()}</td><td>${fmtNum(a.incline)}%</td>` :
       r.machine === 'elliptical' ? `<td>${a.level}</td><td>${esc(g.rpm || '')}</td>` : `<td>${esc(g.label || '')}</td>`;
     return `<tr class="${k === curIdx ? 'cur' : k < curIdx ? 'past' : ''}"><td>${g.from}–${g.to}</td>${cells}</tr>`;
   }).join('');
@@ -290,7 +292,8 @@ export function segmentsTable(r, curIdx, adj = adjustSeg) {
 }
 export function adjustSeg(r, g) {
   const k = S.settings.intensity || 0;
-  if (r.machine === 'treadmill') return { speed: Math.max(1, +(g.speed + 0.5 * k).toFixed(1)), incline: Math.max(0, g.incline + (g.incline > 0 ? 2 * k : 0)) };
+  // velocidad devuelta en la unidad elegida (mph o km/h)
+  if (r.machine === 'treadmill') return { speed: Math.max(0.5, +(V.show(g.speed) + V.step() * k).toFixed(1)), incline: Math.max(0, g.incline + (g.incline > 0 ? 2 * k : 0)) };
   if (r.machine === 'elliptical') return { level: Math.max(1, (S.settings.ellipticalBase || 5) + (g.level || 0) + 2 * k) };
   return {};
 }
@@ -314,10 +317,10 @@ export async function viewCardioRun(root, routineId) {
     const segLeft = g.to * 60 - t;
     const running = st.startedAt && !st.pausedAt;
     const big = r.machine === 'treadmill'
-      ? `<div><div class="v">${fmtNum(a.speed)}</div><div class="u">km/h</div></div><div><div class="v">${fmtNum(a.incline)}%</div><div class="u">inclinación</div></div>`
+      ? `<div><div class="v">${fmtNum(a.speed)}</div><div class="u">${V.label()}</div></div><div><div class="v">${fmtNum(a.incline)}%</div><div class="u">inclinación</div></div>`
       : r.machine === 'elliptical' ? `<div><div class="v">${a.level}</div><div class="u">nivel</div></div><div><div class="v" style="font-size:34px">${esc(g.rpm || '')}</div><div class="u">RPM</div></div>`
       : `<div><div class="v" style="font-size:26px">${esc(g.label || '')}</div></div>`;
-    const nextTxt = nextG ? (() => { const n = adjustSeg(r, nextG); return r.machine === 'treadmill' ? `${fmtNum(n.speed)} km/h · ${fmtNum(n.incline)}%` : r.machine === 'elliptical' ? `nivel ${n.level}` : nextG.label; })() : 'Fin';
+    const nextTxt = nextG ? (() => { const n = adjustSeg(r, nextG); return r.machine === 'treadmill' ? `${fmtNum(n.speed)} ${V.label()} · ${fmtNum(n.incline)}%` : r.machine === 'elliptical' ? `nivel ${n.level}` : nextG.label; })() : 'Fin';
     root.innerHTML = `<section class="view">
       <div class="wk-head"><button class="icon-btn" id="r-back" aria-label="Volver">${ICONS.chevL}</button>
       <div style="text-align:center"><div class="eyebrow">Cardio guiado</div><div class="muted">${esc(r.name)}</div></div><span style="width:44px"></span></div>
@@ -445,10 +448,10 @@ export async function viewSummary(root, id) {
       <div class="stat"><div class="num">${setsDone}/${setsTotal}</div><div class="lbl">series</div></div>
       <div class="stat"><div class="num">${cardioMinutes(s)}</div><div class="lbl">min de cardio</div></div>
     </div>
-    ${sessionVolume(s) ? `<div class="card row between"><span class="muted">Volumen total levantado</span><b>${fmtNum(sessionVolume(s), 0)} kg</b></div>` : ''}
+    ${sessionVolume(s) ? `<div class="card row between"><span class="muted">Volumen total levantado</span><b>${fmtNum(W.show(sessionVolume(s)), 0)} ${W.label()}</b></div>` : ''}
     ${prs.length ? `<div class="card"><h3>Nuevos récords</h3>${prs.map(p => `<div class="pr"><span class="medal">${ICONS.medal}</span><span>${esc(p)}</span></div>`).join('')}</div>` : ''}
-    <div class="card">${exs.map(x => `<div class="kv"><span>${esc(x.name)}</span><b>${x.sets.filter(y => y.done).map(y => x.type === 'time' ? `${y.reps}s` : `${y.weight != null ? fmtNum(y.weight) : '–'}×${y.reps ?? '–'}`).join(', ') || '—'}</b></div>`).join('')}
-      ${s.items.filter(x => x.kind === 'cardio').map(x => `<div class="kv"><span>${esc(x.name)}</span><b>${x.done ? `${x.duration ?? '–'} min${x.distance ? ' · ' + fmtNum(x.distance, 2) + ' km' : ''}${x.calories ? ' · ' + x.calories + ' kcal' : ''}` : 'No realizado'}</b></div>`).join('')}</div>
+    <div class="card">${exs.map(x => `<div class="kv"><span>${esc(x.name)}</span><b>${x.sets.filter(y => y.done).map(y => x.type === 'time' ? `${y.reps}s` : `${y.weight != null ? fmtNum(W.show(y.weight)) : '–'}×${y.reps ?? '–'}`).join(', ') || '—'}</b></div>`).join('')}
+      ${s.items.filter(x => x.kind === 'cardio').map(x => `<div class="kv"><span>${esc(x.name)}</span><b>${x.done ? `${x.duration ?? '–'} min${x.distance ? ' · ' + fmtNum(D.show(x.distance), 2) + ' ' + D.label() : ''}${x.calories ? ' · ' + x.calories + ' kcal' : ''}` : 'No realizado'}</b></div>`).join('')}</div>
     <div class="card stack"><h3>¿Cómo te sentiste?</h3>
       <div class="chips" id="feel">${FEELINGS.map(f => `<button class="chip ${s.feeling === f ? 'on' : ''}" data-f="${f}">${f}</button>`).join('')}</div>
       <textarea id="notes" placeholder="Notas (opcional): molestias, energía, qué ajustar…">${esc(s.notes || '')}</textarea>

@@ -1,6 +1,7 @@
 // Estado en memoria + reglas de entrenamiento (series, duración, progresión, récords).
 import { db, uid, todayISO, DEFAULT_SETTINGS } from './db.js';
 import { parseDate, dowOf, mondayOf, addDays, fmtNum } from './ui.js';
+import { W, weightText } from './units.js';
 
 export const S = { settings: null, plan: null, exercises: {}, cardio: {}, sessions: [] };
 
@@ -135,7 +136,7 @@ export function recommendation(ex, last, date = new Date()) {
   if (!last) {
     if (ex.type === 'time') return `Primera vez: intenta mantener ${parseRange(ex.reps)[0]} s con buena postura${ex.perSide ? ' en cada lado' : ''}. Si no llegas, apoya las rodillas.${setsNote}`;
     if (/corporal/i.test(ex.startWeight)) return `Primera vez: hazlo con tu peso corporal, despacio y con control. Prioriza la técnica sobre la velocidad.${setsNote}`;
-    return `Primera vez: empieza con ${ex.startWeight}. Elige una carga con la que las 2 últimas repeticiones cuesten, manteniendo buena técnica.${setsNote}`;
+    return `Primera vez: empieza con ${weightText(ex.startWeight)}. Elige una carga con la que las 2 últimas repeticiones cuesten, manteniendo buena técnica.${setsNote}`;
   }
   const [lo, hi] = parseRange(last.targetReps || ex.reps);
   const done = last.sets.filter(s => s.done);
@@ -150,15 +151,15 @@ export function recommendation(ex, last, date = new Date()) {
     return `Intenta sumar unos segundos en cada serie hasta llegar a ${hi} s.${setsNote}`;
   }
   if (allTop) {
-    if (ex.increment > 0 && w != null) return `Completaste ${hi} repeticiones en todas las series: sube a ${fmtNum(w + ex.increment)} kg (+${fmtNum(ex.increment)}) y vuelve a ${lo} repeticiones.${setsNote}`;
+    if (ex.increment > 0 && w != null) return `Completaste ${hi} repeticiones en todas las series: sube a ${fmtNum(W.show(w) + W.step(ex.increment))} ${W.label()} (+${fmtNum(W.step(ex.increment))}) y vuelve a ${lo} repeticiones.${setsNote}`;
     if (/liga/i.test(ex.equipment)) return `Completaste todas las repeticiones: prueba una liga más fuerte o acorta el agarre.${setsNote}`;
     return `Completaste todas las repeticiones: puedes añadir peso (una mancuerna) o una serie extra.${setsNote}`;
   }
   if (below) {
-    if (w != null && ex.increment > 0) return `No llegaste a ${lo} repeticiones en alguna serie: mantén ${fmtNum(w)} kg (o baja a ${fmtNum(Math.max(0, w - ex.increment))} kg) y prioriza la técnica.${setsNote}`;
+    if (w != null && ex.increment > 0) return `No llegaste a ${lo} repeticiones en alguna serie: mantén ${W.fmt(w)} (o baja a ${fmtNum(Math.max(0, W.show(w) - W.step(ex.increment)))} ${W.label()}) y prioriza la técnica.${setsNote}`;
     return `Mantén la carga y busca completar ${lo} repeticiones con buena técnica.${setsNote}`;
   }
-  return `Mantén ${w != null ? fmtNum(w) + ' kg' : 'la carga'} e intenta sumar 1 repetición por serie hasta llegar a ${hi}.${setsNote}`;
+  return `Mantén ${w != null ? W.fmt(w) : 'la carga'} e intenta sumar 1 repetición por serie hasta llegar a ${hi}.${setsNote}`;
 }
 
 // ---------- Récords y fuerza ----------
@@ -196,7 +197,7 @@ export function personalRecords() {
       }
       const b = withW.reduce((a, x) => x.best > a.best ? x : a, withW[0]);
       const repsAt = Math.max(...b.sets.filter(x => x.done && x.weight === b.best).map(x => x.reps || 0));
-      out.push({ ex, value: b.best, unit: 'kg', date: b.date, label: `${fmtNum(b.best)} kg × ${repsAt}`, first: withW[0].best });
+      out.push({ ex, value: b.best, unit: 'kg', date: b.date, label: `${W.fmt(b.best)} × ${repsAt}`, first: withW[0].best });
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
@@ -215,7 +216,7 @@ export function sessionPRs(s) {
     const vals = d.map(x => it.type === 'time' ? x.reps : x.weight).filter(v => v != null);
     if (!vals.length || prevBest == null) continue;
     const best = Math.max(...vals);
-    if (best > prevBest) prs.push(`${it.name}: ${fmtNum(best)} ${it.type === 'time' ? 's' : 'kg'} (antes ${fmtNum(prevBest)})`);
+    if (best > prevBest) prs.push(it.type === 'time' ? `${it.name}: ${best} s (antes ${prevBest} s)` : `${it.name}: ${W.fmt(best)} (antes ${W.fmt(prevBest)})`);
   }
   return prs;
 }

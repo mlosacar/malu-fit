@@ -1,7 +1,7 @@
 // Malu Fit — punto de entrada, navegación y pantalla de inicio.
-import { initData, exportAll, importAll, resetAll, todayISO } from './db.js';
+import { db, initData, exportAll, importAll, resetAll, todayISO } from './db.js';
 import { S, loadAll, saveSettings, todayPlan, dayPlan, estimateMinutes, activeSession, sessionProgress, doneSessions,
-  weekStats, programWeek, autoSets, routineMinutes } from './store.js';
+  weekStats, programWeek, autoSets, routineMinutes, saveSession } from './store.js';
 import { ICONS, $, esc, toast, modal, confirmDialog, fmtDate, mondayOf, addDays, dowOf, unlockAudio } from './ui.js';
 import { DAY_NAMES, DAY_SHORT, MESSAGES } from './data.js';
 import { viewWorkout, startToday, viewCardioRun, viewSummary } from './workout.js';
@@ -156,6 +156,17 @@ async function viewSettings(el) {
     </div>
 
     <div class="card stack">
+      <h3>Unidades</h3>
+      <p class="muted">Puedes cambiarlas cuando quieras: lo que ya registraste se convierte solo, no se pierde nada.</p>
+      <div class="field">Pesas y peso corporal<div class="seg" data-unit="weight"><button data-v="lb">Libras (lb)</button><button data-v="kg">Kilos (kg)</button></div></div>
+      <div class="field">Velocidad de la caminadora<div class="seg" data-unit="speed"><button data-v="mph">mph</button><button data-v="kmh">km/h</button></div></div>
+      <div class="field">Distancia recorrida<div class="seg" data-unit="distance"><button data-v="mi">Millas</button><button data-v="km">Km</button></div></div>
+      ${st.lbFixDone ? '' : `<details><summary class="muted">¿Anotaste pesos en libras antes de esta versión?</summary>
+        <p class="muted">Hasta la versión 1.2 la app mostraba kg. Si escribiste los números de tus pesas en libras (por ejemplo «10» por unas pesas de 10 lb), toca aquí una sola vez para corregirlos.</p>
+        <button class="btn ghost block" id="s-lbfix">Lo que anoté antes estaba en libras</button></details>`}
+    </div>
+
+    <div class="card stack">
       <h3>Copia de seguridad</h3>
       <p class="muted">Tus datos viven solo en este dispositivo. Exporta una copia de vez en cuando y guárdala en Archivos o iCloud Drive.</p>
       <button class="btn block" id="exp">${ICONS.download} Exportar todo (con fotos)</button>
@@ -171,9 +182,30 @@ async function viewSettings(el) {
       <p class="muted">Malu Fit no usa cuentas, analítica, publicidad ni servidores: no envía tus datos a ningún sitio. Guardar en la pantalla de inicio del iPhone ayuda a que iOS conserve los datos.</p>
       <button class="btn danger block" id="reset">Borrar todos los datos</button>
     </div>
-    <p class="muted" style="text-align:center">Malu Fit · versión 1.2</p>
+    <p class="muted" style="text-align:center">Malu Fit · versión 1.3</p>
   </section>`;
 
+  const units = (st.units = { weight: 'lb', speed: 'mph', distance: 'mi', ...(st.units || {}) });
+  el.querySelectorAll('[data-unit]').forEach(g => {
+    const mark = () => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === units[g.dataset.unit]));
+    mark();
+    g.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      units[g.dataset.unit] = b.dataset.v; mark(); await saveSettings(); toast('Unidad guardada');
+    });
+  });
+  const fix = $('#s-lbfix', el);
+  if (fix) fix.onclick = async () => {
+    if (!(await confirmDialog('Se reinterpretarán como libras los pesos de las pesas y el peso corporal que ya anotaste. Hazlo solo una vez. ¿Continuar?', 'Corregir'))) return;
+    const LB = 0.45359237, r = n => Math.round(n * LB * 1000) / 1000;
+    for (const s of S.sessions) {
+      let ch = false;
+      for (const it of s.items) if (it.kind === 'ex' && it.type !== 'time') for (const x of it.sets || []) if (x.weight != null) { x.weight = r(x.weight); ch = true; }
+      if (ch) await saveSession(s);
+    }
+    for (const m of await db.all('measurements')) if (m.weight != null) { m.weight = r(m.weight); await db.put('measurements', m); }
+    st.lbFixDone = true; units.weight = 'lb'; await saveSettings(); toast('Pesos corregidos a libras'); viewSettings(el);
+  };
   $('#s-save', el).onclick = async () => {
     st.name = $('#s-name', el).value.trim() || 'Malu';
     st.startDate = $('#s-start', el).value || todayISO();

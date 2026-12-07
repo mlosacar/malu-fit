@@ -2,9 +2,10 @@
 import { db, uid, todayISO } from './db.js';
 import { S, strengthHistory, personalRecords } from './store.js';
 import { ICONS, $, $$, esc, toast, modal, confirmDialog, fmtNum, fmtDate, lineChart, num, shrinkImage } from './ui.js';
+import { W } from './units.js';
 
 const METRICS = [
-  { k: 'weight', l: 'Peso', u: 'kg' },
+  { k: 'weight', l: 'Peso', get u() { return W.label(); } },
   { k: 'waist', l: 'Cintura', u: 'cm' },
   { k: 'abdomen', l: 'Abdomen', u: 'cm' },
   { k: 'arm', l: 'Brazo', u: 'cm' },
@@ -31,7 +32,8 @@ export async function viewProgress(root) {
 
 // ---------- Medidas ----------
 async function bodyTab(el, root) {
-  const rows = (await db.all('measurements')).sort((a, b) => a.date.localeCompare(b.date));
+  const raw = (await db.all('measurements')).sort((a, b) => a.date.localeCompare(b.date));
+  const rows = raw.map(r => ({ ...r, weight: W.show(r.weight) })); // peso corporal en la unidad elegida
   const series = m => rows.filter(r => r[m] != null);
   const card = m => {
     const s = series(m.k);
@@ -60,7 +62,7 @@ async function bodyTab(el, root) {
     <p class="muted">Consejo: mídete cada 2–4 semanas, a la misma hora y en las mismas condiciones (por ejemplo, en ayunas). Cintura: a la altura más estrecha; abdomen: a la altura del ombligo; brazo: en la parte media, relajado; cadera: en la zona más ancha.</p>`;
   el.addEventListener('click', e => {
     const m = e.target.closest('[data-m]'); if (m) { metric = m.dataset.m; viewProgress(root); return; }
-    const it = e.target.closest('[data-id]'); if (it) editMeasure(rows.find(r => r.id === it.dataset.id), root);
+    const it = e.target.closest('[data-id]'); if (it) editMeasure(raw.find(r => r.id === it.dataset.id), root);
   });
   $('#m-new', el).onclick = () => editMeasure(null, root);
 }
@@ -70,13 +72,13 @@ function editMeasure(r, root) {
   r = r || { id: uid(), date: todayISO() };
   const m = modal(`<h3>${isNew ? 'Nuevas medidas' : 'Editar medidas'}</h3>
     <label class="field">Fecha<input type="date" id="mm-date" value="${r.date}"></label>
-    <div class="grid2">${METRICS.map(x => `<label class="field">${x.l} (${x.u})<input type="text" inputmode="decimal" data-k="${x.k}" value="${r[x.k] ?? ''}"></label>`).join('')}</div>
+    <div class="grid2">${METRICS.map(x => `<label class="field">${x.l} (${x.u})<input type="text" inputmode="decimal" data-k="${x.k}" value="${(x.k === 'weight' ? W.show(r[x.k]) : r[x.k]) ?? ''}"></label>`).join('')}</div>
     <label class="field">Notas<input type="text" id="mm-notes" value="${esc(r.notes || '')}"></label>
     <button class="btn block" id="mm-save">Guardar</button>
     ${!isNew ? '<button class="btn danger block" id="mm-del">Eliminar registro</button>' : ''}`);
   $('#mm-save', m.el).onclick = async () => {
     r.date = $('#mm-date', m.el).value || todayISO();
-    $$('[data-k]', m.el).forEach(i => { r[i.dataset.k] = num(i.value); });
+    $$('[data-k]', m.el).forEach(i => { r[i.dataset.k] = i.dataset.k === 'weight' ? W.store(num(i.value)) : num(i.value); });
     r.notes = $('#mm-notes', m.el).value.trim();
     if (METRICS.every(x => r[x.k] == null)) { toast('Introduce al menos una medida'); return; }
     await db.put('measurements', r); m.close(); toast('Medidas guardadas'); viewProgress(root);
@@ -96,18 +98,18 @@ function strengthTab(el, root) {
   const ex = S.exercises[strengthEx];
   const h = strengthHistory(strengthEx);
   const isTime = ex.type === 'time';
-  const pts = h.filter(x => x.best != null).map(x => ({ label: fmtDate(x.date, { short: true }), value: x.best }));
-  const e1 = h.filter(x => x.e1rm).map(x => ({ label: fmtDate(x.date, { short: true }), value: Math.round(x.e1rm * 10) / 10 }));
+  const pts = h.filter(x => x.best != null).map(x => ({ label: fmtDate(x.date, { short: true }), value: isTime ? x.best : W.show(x.best) }));
+  const e1 = h.filter(x => x.e1rm).map(x => ({ label: fmtDate(x.date, { short: true }), value: W.show(x.e1rm) }));
   el.innerHTML = `
     <div class="tabs-inline">${exs.map(e => `<button class="chip ${e.id === strengthEx ? 'on' : ''}" data-ex="${e.id}" style="white-space:nowrap">${esc(e.name)}</button>`).join('')}</div>
     <div class="card"><div class="card-title"><h3>${esc(ex.name)}</h3><a class="muted" href="#/ex/${ex.id}">Ver ficha</a></div>
-      <div class="muted" style="margin-bottom:6px">${isTime ? 'Mejor tiempo (s)' : 'Peso máximo por sesión (kg)'}</div>
-      ${pts.length ? lineChart(pts, { unit: isTime ? 's' : 'kg' }) : '<div class="empty">Registra el peso en tus series para ver la curva.</div>'}
-      ${pts.length > 1 ? `<p class="muted" style="margin-top:8px">Primera sesión ${fmtNum(pts[0].value)} → ahora ${fmtNum(pts[pts.length - 1].value)} ${isTime ? 's' : 'kg'} (${pts[0].value ? `${pts[pts.length - 1].value >= pts[0].value ? '+' : ''}${fmtNum(((pts[pts.length - 1].value - pts[0].value) / pts[0].value) * 100, 0)} %` : ''})</p>` : ''}
+      <div class="muted" style="margin-bottom:6px">${isTime ? 'Mejor tiempo (s)' : `Peso máximo por sesión (${W.label()})`}</div>
+      ${pts.length ? lineChart(pts, { unit: isTime ? 's' : W.label() }) : '<div class="empty">Registra el peso en tus series para ver la curva.</div>'}
+      ${pts.length > 1 ? `<p class="muted" style="margin-top:8px">Primera sesión ${fmtNum(pts[0].value)} → ahora ${fmtNum(pts[pts.length - 1].value)} ${isTime ? 's' : W.label()} (${pts[0].value ? `${pts[pts.length - 1].value >= pts[0].value ? '+' : ''}${fmtNum(((pts[pts.length - 1].value - pts[0].value) / pts[0].value) * 100, 0)} %` : ''})</p>` : ''}
     </div>
-    ${e1.length > 1 ? `<div class="card"><h3 style="margin-bottom:4px">Fuerza estimada (1RM, kg)</h3><p class="muted" style="margin-bottom:6px">Combina peso y repeticiones (fórmula de Epley): sube aunque solo añadas repeticiones.</p>${lineChart(e1, { unit: 'kg' })}</div>` : ''}
+    ${e1.length > 1 ? `<div class="card"><h3 style="margin-bottom:4px">Fuerza estimada (1RM, ${W.label()})</h3><p class="muted" style="margin-bottom:6px">Combina peso y repeticiones (fórmula de Epley): sube aunque solo añadas repeticiones.</p>${lineChart(e1, { unit: W.label() })}</div>` : ''}
     <div class="card"><h3 style="margin-bottom:6px">Récords personales</h3>
-      ${prs.map(p => `<div class="pr"><span class="medal">${ICONS.medal}</span><div class="grow"><b>${esc(p.ex.name)}</b><div class="muted">${esc(p.label)} · ${fmtDate(p.date, { short: true })}${p.first != null && p.first !== p.value ? ` · empezaste con ${fmtNum(p.first)} kg` : ''}</div></div></div>`).join('')}
+      ${prs.map(p => `<div class="pr"><span class="medal">${ICONS.medal}</span><div class="grow"><b>${esc(p.ex.name)}</b><div class="muted">${esc(p.label)} · ${fmtDate(p.date, { short: true })}${p.first != null && p.first !== p.value ? ` · empezaste con ${W.fmt(p.first)}` : ''}</div></div></div>`).join('')}
     </div>`;
   el.addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b) { strengthEx = b.dataset.ex; viewProgress(root); } });
 }

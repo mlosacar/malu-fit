@@ -6,6 +6,7 @@ import { ICONS, $, $$, esc, toast, modal, confirmDialog, fmtNum, fmtDate, lineCh
 import { exerciseSVG, cardioSVG } from './figures.js';
 import { GROUPS, DAY_NAMES, DEFAULT_PLAN, DEFAULT_EXERCISES, DEFAULT_CARDIO } from './data.js';
 import { startToday, segmentsTable } from './workout.js';
+import { W, V, weightText } from './units.js';
 
 let tab = 'week';
 const chev = ICONS.chevR.replace('<svg', '<svg class="chev"');
@@ -151,7 +152,7 @@ function libTab(el) {
   el.innerHTML = `<div class="stack">
     ${Object.entries(GROUPS).map(([g, l]) => groups[g] ? `<div class="card"><h3 style="margin-bottom:6px">${l}</h3><div class="list">${groups[g].map(e => `
       <a class="item" href="#/ex/${e.id}" style="text-decoration:none"><div class="thumb">${exerciseSVG(e.id, { animate: false, small: true })}</div>
-      <div class="grow"><div class="title">${esc(e.name)}</div><div class="sub">${esc(e.reps)} ${e.type === 'time' ? 's' : 'rep'}${e.perSide ? ' por lado' : ''} · ${esc(e.startWeight)}</div></div>${chev}</a>`).join('')}</div></div>` : '').join('')}
+      <div class="grow"><div class="title">${esc(e.name)}</div><div class="sub">${esc(e.reps)} ${e.type === 'time' ? 's' : 'rep'}${e.perSide ? ' por lado' : ''} · ${esc(weightText(e.startWeight))}</div></div>${chev}</a>`).join('')}</div></div>` : '').join('')}
     <button class="btn ghost block" id="newex">${ICONS.plus} Crear ejercicio personalizado</button>
   </div>`;
   $('#newex', el).onclick = () => editExercise({ id: 'x' + uid(), name: '', group: 'upper', type: 'reps', reps: '10-12', perSide: false, muscles: [], startWeight: '', increment: 0.5, equipment: 'Mancuernas', rest: 60, steps: [], tips: '', custom: true }, true);
@@ -163,7 +164,7 @@ export function viewExercise(root, id) {
   const last = lastPerformance(id);
   const hist = strengthHistory(id);
   const isTime = ex.type === 'time';
-  const chartPts = hist.filter(h => (isTime ? h.best : h.best) != null).map(h => ({ label: fmtDate(h.date, { short: true }), value: h.best }));
+  const chartPts = hist.filter(h => (isTime ? h.best : h.best) != null).map(h => ({ label: fmtDate(h.date, { short: true }), value: isTime ? h.best : W.show(h.best) }));
   const rec = hist.length ? Math.max(...hist.map(h => h.best || 0)) : null;
   root.innerHTML = `<section class="view">
     <button class="back" onclick="history.length>1?history.back():location.hash='#/plan'">${ICONS.chevL} Volver</button>
@@ -174,17 +175,17 @@ export function viewExercise(root, id) {
     <div class="card">
       <div class="kv"><span>Series recomendadas</span><b>${autoSets()} (semanas 1–2: 2 · luego 3)</b></div>
       <div class="kv"><span>${isTime ? 'Tiempo' : 'Repeticiones'}</span><b>${esc(ex.reps)} ${isTime ? 's' : ''}${ex.perSide ? ' por lado' : ''}</b></div>
-      <div class="kv"><span>Peso inicial orientativo</span><b>${esc(ex.startWeight)}</b></div>
+      <div class="kv"><span>Peso inicial orientativo</span><b>${esc(weightText(ex.startWeight))}</b></div>
       <div class="kv"><span>Descanso</span><b>${ex.rest} s</b></div>
       <div class="kv"><span>Material</span><b>${esc(ex.equipment)}</b></div>
-      ${last ? `<div class="kv"><span>Última vez (${fmtDate(last.date, { short: true })})</span><b>${last.sets.filter(s => s.done).map(s => isTime ? `${s.reps}s` : `${s.weight ?? '–'}×${s.reps ?? '–'}`).join(', ')}</b></div>` : ''}
-      ${rec ? `<div class="kv"><span>Mejor marca</span><b>${fmtNum(rec)} ${isTime ? 's' : 'kg'}</b></div>` : ''}
+      ${last ? `<div class="kv"><span>Última vez (${fmtDate(last.date, { short: true })})</span><b>${last.sets.filter(s => s.done).map(s => isTime ? `${s.reps}s` : `${W.show(s.weight) ?? '–'}×${s.reps ?? '–'}`).join(', ')}</b></div>` : ''}
+      ${rec ? `<div class="kv"><span>Mejor marca</span><b>${isTime ? rec + ' s' : W.fmt(rec)}</b></div>` : ''}
     </div>
     <div class="hint">${ICONS.spark}<div>${esc(recommendation(ex, last))}</div></div>
     <div class="card"><h3 style="margin-bottom:8px">Cómo hacerlo</h3><ol style="margin:0;padding-left:20px">${ex.steps.map(s => `<li style="margin-bottom:6px">${esc(s)}</li>`).join('')}</ol>
       ${ex.tips ? `<p class="muted" style="margin-top:8px">${esc(ex.tips)}</p>` : ''}</div>
-    <div class="card"><h3 style="margin-bottom:8px">${isTime ? 'Mejor tiempo por sesión (s)' : 'Peso máximo por sesión (kg)'}</h3>${lineChart(chartPts, { unit: isTime ? 's' : 'kg' })}</div>
-    ${hist.length ? `<div class="card"><h3 style="margin-bottom:6px">Historial</h3>${hist.slice().reverse().map(h => `<a class="kv" href="#/session/${h.sessionId}" style="text-decoration:none;color:inherit"><span>${fmtDate(h.date, { short: true })}</span><b>${h.sets.filter(s => s.done).map(s => isTime ? `${s.reps}s` : `${s.weight ?? '–'}×${s.reps ?? '–'}`).join(', ')}</b></a>`).join('')}</div>` : ''}
+    <div class="card"><h3 style="margin-bottom:8px">${isTime ? 'Mejor tiempo por sesión (s)' : `Peso máximo por sesión (${W.label()})`}</h3>${lineChart(chartPts, { unit: isTime ? 's' : W.label() })}</div>
+    ${hist.length ? `<div class="card"><h3 style="margin-bottom:6px">Historial</h3>${hist.slice().reverse().map(h => `<a class="kv" href="#/session/${h.sessionId}" style="text-decoration:none;color:inherit"><span>${fmtDate(h.date, { short: true })}</span><b>${h.sets.filter(s => s.done).map(s => isTime ? `${s.reps}s` : `${W.show(s.weight) ?? '–'}×${s.reps ?? '–'}`).join(', ')}</b></a>`).join('')}</div>` : ''}
   </section>`;
   $('#e-edit', root).onclick = () => editExercise(ex, false, () => viewExercise(root, id));
 }
@@ -197,7 +198,7 @@ function editExercise(ex, isNew, after) {
       <label class="field">Tipo<select id="x-type"><option value="reps" ${ex.type === 'reps' ? 'selected' : ''}>Repeticiones</option><option value="time" ${ex.type === 'time' ? 'selected' : ''}>Tiempo (s)</option></select></label>
       <label class="field">Rango (ej. 10-12)<input type="text" id="x-reps" value="${esc(ex.reps)}"></label>
       <label class="field">Descanso (s)<input type="number" inputmode="numeric" id="x-rest" value="${ex.rest}"></label>
-      <label class="field">Incremento (kg)<input type="text" inputmode="decimal" id="x-inc" value="${ex.increment}"></label>
+      <label class="field">Incremento (${W.label()})<input type="text" inputmode="decimal" id="x-inc" value="${W.step(ex.increment)}"></label>
     </div>
     <div class="switch"><span>Repeticiones/tiempo por lado</span><input type="checkbox" id="x-side" ${ex.perSide ? 'checked' : ''}></div>
     <label class="field">Peso inicial orientativo<input type="text" id="x-sw" value="${esc(ex.startWeight)}"></label>
@@ -212,7 +213,7 @@ function editExercise(ex, isNew, after) {
     if (!name) { toast('Escribe un nombre'); return; }
     Object.assign(ex, {
       name, group: $('#x-group', m.el).value, type: $('#x-type', m.el).value, reps: $('#x-reps', m.el).value.trim() || '10-12',
-      rest: Math.max(10, parseInt($('#x-rest', m.el).value, 10) || 60), increment: num($('#x-inc', m.el).value) ?? 0,
+      rest: Math.max(10, parseInt($('#x-rest', m.el).value, 10) || 60), increment: W.store(num($('#x-inc', m.el).value) ?? 0),
       perSide: $('#x-side', m.el).checked, startWeight: $('#x-sw', m.el).value.trim(), equipment: $('#x-eq', m.el).value.trim(),
       muscles: $('#x-mus', m.el).value.split(',').map(s => s.trim()).filter(Boolean),
       steps: $('#x-steps', m.el).value.split('\n').map(s => s.trim()).filter(Boolean), tips: $('#x-tips', m.el).value.trim(),
@@ -257,9 +258,9 @@ export function viewCardioRoutine(root, id) {
       <div class="row between"><h1 style="font-size:26px">${esc(c.name)}</h1><button class="icon-btn" id="c-ed" aria-label="Editar">${editing ? ICONS.check : ICONS.edit}</button></div>
       <p class="muted">${routineMinutes(id)} minutos. ${tm ? 'La app te avisa con un sonido cuándo cambiar velocidad e inclinación.' : el ? `Niveles calculados a partir de tu nivel base (${S.settings.ellipticalBase}). Intensidad moderada: deberías poder hablar con frases cortas.` : 'Ritmo cómodo y constante.'}</p>
       ${editing ? `<label class="field">Nombre<input type="text" id="c-name" value="${esc(c.name)}"></label>
-        <div class="card" style="overflow-x:auto"><table class="seg-table"><thead><tr><th>Desde</th><th>Hasta</th>${tm ? '<th>km/h</th><th>%</th>' : el ? '<th>Nivel ±</th><th>RPM</th>' : ''}<th>Nota</th><th></th></tr></thead><tbody>
+        <div class="card" style="overflow-x:auto"><table class="seg-table"><thead><tr><th>Desde</th><th>Hasta</th>${tm ? `<th>${V.label()}</th><th>%</th>` : el ? '<th>Nivel ±</th><th>RPM</th>' : ''}<th>Nota</th><th></th></tr></thead><tbody>
         ${c.segments.map((g, k) => `<tr data-k="${k}"><td><input inputmode="decimal" data-f="from" value="${g.from}"></td><td><input inputmode="decimal" data-f="to" value="${g.to}"></td>
-          ${tm ? `<td><input inputmode="decimal" data-f="speed" value="${g.speed}"></td><td><input inputmode="decimal" data-f="incline" value="${g.incline}"></td>` : el ? `<td><input inputmode="numeric" data-f="level" value="${g.level}"></td><td><input data-f="rpm" value="${esc(g.rpm || '')}"></td>` : ''}
+          ${tm ? `<td><input inputmode="decimal" data-f="speed" value="${V.show(g.speed)}"></td><td><input inputmode="decimal" data-f="incline" value="${g.incline}"></td>` : el ? `<td><input inputmode="numeric" data-f="level" value="${g.level}"></td><td><input data-f="rpm" value="${esc(g.rpm || '')}"></td>` : ''}
           <td><input data-f="label" value="${esc(g.label || '')}"></td><td><button class="icon-btn" style="width:34px;height:34px;box-shadow:none;color:var(--danger)" data-del="${k}">${ICONS.trash}</button></td></tr>`).join('')}
         </tbody></table><button class="btn ghost small" id="c-add" style="margin-top:8px">${ICONS.plus} Tramo</button></div>
         ${c.machine === 'elliptical' ? '<p class="muted">“Nivel ±” es relativo a tu nivel base (ej. −2, 0, +2).</p>' : ''}` : segmentsTable(c, -1)}
@@ -278,7 +279,7 @@ export function viewCardioRoutine(root, id) {
       root.querySelector('tbody').addEventListener('change', e => {
         const f = e.target.closest('[data-f]'); if (!f) return;
         const g = c.segments[+f.closest('[data-k]').dataset.k];
-        g[f.dataset.f] = ['label', 'rpm'].includes(f.dataset.f) ? f.value : (num(f.value) ?? 0);
+        g[f.dataset.f] = ['label', 'rpm'].includes(f.dataset.f) ? f.value : f.dataset.f === 'speed' ? V.store(num(f.value) ?? 0) : (num(f.value) ?? 0);
         saveCardio(c);
       });
       root.querySelector('tbody').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) { c.segments.splice(+b.dataset.del, 1); saveCardio(c); draw(); } });

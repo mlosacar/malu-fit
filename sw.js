@@ -1,9 +1,9 @@
 // Service worker de Malu Fit: guarda la app en caché para funcionar sin conexión.
 // No intercepta ni envía datos personales (los datos viven en IndexedDB, no en la red).
-const VERSION = 'malufit-v3';
+const VERSION = 'malufit-v4';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
-  './js/app.js', './js/db.js', './js/data.js', './js/ui.js', './js/store.js', './js/figures.js',
+  './js/app.js', './js/db.js', './js/data.js', './js/ui.js', './js/store.js', './js/units.js', './js/figures.js',
   './js/workout.js', './js/plan.js', './js/progress.js', './js/history.js', './js/wellness.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
 ];

@@ -58,6 +58,7 @@ export const DEFAULT_SETTINGS = {
   sound: true,
   ellipticalBase: 5, // nivel base de resistencia en la elíptica
   intensity: 0, // -1 suave, 0 moderada, 1 alta (cardio)
+  units: { weight: 'lb', speed: 'mph', distance: 'mi' }, // se guardan internamente en kg, km/h y km
 };
 
 export async function initData() {
